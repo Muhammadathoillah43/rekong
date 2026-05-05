@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes meledak {
+  0% { transform: scale(0.5) rotate(-10deg); opacity: 0; filter: blur(10px); }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; filter: blur(0); }
+}
+@keyframes teks-naik {
+  0% { transform: translateY(30px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes lari-emas {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@layer utilities {
+  .animasi-logo { animation: meledak 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+  .animasi-teks { animation: teks-naik 1s ease-out 0.5s forwards; opacity: 0; }
+  .animasi-progress { animation: lari-emas 3s linear forwards; }
+}
