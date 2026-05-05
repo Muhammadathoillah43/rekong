@@ -1,7 +1,3 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import { VitePWA } from 'vite-plugin-pwa';
-
 export default defineConfig({
   plugins: [
     react(),
@@ -17,11 +13,14 @@ export default defineConfig({
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
+      },
+      workbox: {
+        maximumFileSizeToCacheInBytes: 3000000
       }
     })
   ],
   build: {
-    minify: false, // 🚀 Kunci utama agar HP tidak error 'Unexpected early exit'
+    minify: true, // 🔥 ubah ke true biar file kecil
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
       output: {
