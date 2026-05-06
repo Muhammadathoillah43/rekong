@@ -1,36 +1,45 @@
 import { useState } from 'react';
-import { registerUser, createUserProfile } from '../services/authService';
+import { auth } from '../firebaseConfig';
+import { registerUser, createUserProfile } from '../services/authService'; // 👈 KABEL PENTING
 import { toast } from 'react-hot-toast';
 
 export const useRegister = () => {
   const [step, setStep] = useState('form');
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [generatedCode, setGeneratedCode] = useState('');
 
-  const checkVerification = async (auth) => {
-    if (loading) return;
+  const executeRegister = async (formData) => {
     setLoading(true);
-    const loadId = toast.loading('Sinkronisasi identitas...');
-    
+    setErrorMsg(null);
     try {
-      const user = auth.currentUser;
-      await user.reload();
-
-      if (user.emailVerified) {
-        const saved = JSON.parse(localStorage.getItem('registerData') || '{}');
-        await createUserProfile(user, saved);
-        localStorage.removeItem('registerData');
-        
-        toast.success('Sistem Aktif! Selamat Datang CEO.', { id: loadId, icon: '' });
-        //  REDIRECT OTOMATIS: AuthContext akan mendeteksi perubahan data dan memindahkan layar
-      } else {
-        toast.error("Email belum diverifikasi!", { id: loadId });
-      }
+      // 1. Buat Akun Firebase
+      const user = await registerUser({ email: formData.email, password: formData.password });
+      // 2. Buat Profil & Workspace
+      const code = await createUserProfile(user, formData);
+      
+      setGeneratedCode(code);
+      setStep('verify');
+      toast.success("Workspace Initiated!");
     } catch (error) {
-      toast.error(error.message, { id: loadId });
+      setErrorMsg(error.message);
+      toast.error("Gagal mendaftarkan perusahaan.");
     } finally {
       setLoading(false);
     }
   };
 
-  return { step, setStep, loading, executeRegister: async (d) => { /* tetap sama */ }, checkVerification };
+  const checkVerification = async () => {
+    setLoading(true);
+    await auth.currentUser.reload();
+    if (auth.currentUser.emailVerified) {
+      setStep('success');
+      toast.success("Identity Verified!");
+    } else {
+      toast.error("Email belum diverifikasi!");
+    }
+    setLoading(false);
+  };
+
+  return { step, loading, errorMsg, generatedCode, executeRegister, checkVerification };
 };

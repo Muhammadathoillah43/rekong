@@ -9,16 +9,15 @@ const App = () => {
   const { user, loading } = useAuthContext();
   const [isRegistering, setIsRegistering] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="bg-zinc-950 min-h-screen text-amber-500 flex justify-center items-center font-black italic uppercase tracking-widest animate-pulse">
-        Initiating Core V8...
-      </div>
-    );
-  }
+  if (loading) return (
+    <div className="bg-zinc-950 min-h-screen text-amber-500 flex justify-center items-center font-black uppercase tracking-widest animate-pulse">
+      Initiating Core V8...
+    </div>
+  );
 
-  // GATEWAY: Switch antara Login dan Register secara dinamis
-  if (!user) {
+  // 🛡️ LOGIKA SATPAM BARU: 
+  // Jika belum login ATAU sedang dalam proses daftar (isRegistering), TAHAN DI LUAR!
+  if (!user || isRegistering) {
     return (
       <>
         <Toaster position="top-center" />
@@ -30,6 +29,7 @@ const App = () => {
     );
   }
 
+  // 🚀 JIKA SUDAH LOGIN & TIDAK SEDANG DAFTAR, MASUK KE TERMINAL
   return (
     <>
       <Toaster position="top-center" />
