@@ -9,24 +9,6 @@ const App = () => {
   const { user, loading } = useAuthContext();
   const [isRegistering, setIsRegistering] = useState(false);
 
-  // 1. SATU-SATUNYA TOASTER GLOBAL
-  const toasterConfig = (
-    <Toaster 
-      position="top-center" 
-      toastOptions={{ 
-        style: { 
-          background: '#18181b', 
-          color: '#fbbf24', 
-          border: '1px solid #27272a', 
-          fontSize: '10px', 
-          fontWeight: 'bold', 
-          borderRadius: '1rem' 
-        } 
-      }} 
-    />
-  );
-
-  // 2. LOADING STATE
   if (loading) {
     return (
       <div className="bg-zinc-950 min-h-screen text-amber-500 flex justify-center items-center font-black italic uppercase tracking-widest animate-pulse">
@@ -35,11 +17,11 @@ const App = () => {
     );
   }
 
-  // 3. AUTH GATEWAY
+  // GATEWAY: Switch antara Login dan Register secara dinamis
   if (!user) {
     return (
       <>
-        {toasterConfig}
+        <Toaster position="top-center" />
         {isRegistering 
           ? <Register onGoToLogin={() => setIsRegistering(false)} /> 
           : <Login onGoToRegister={() => setIsRegistering(true)} />
@@ -48,10 +30,9 @@ const App = () => {
     );
   }
 
-  // 4. MAIN APPLICATION
   return (
     <>
-      {toasterConfig}
+      <Toaster position="top-center" />
       <MainApp />
     </>
   );
