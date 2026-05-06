@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react'; // ✅ Perbaikan: 'import' huruf kecil
 import { useAuthContext } from './context/AuthContext';
 import { logoutUser, switchActiveWorkspace, getWorkspaceDetails } from './services/authService';
 import Layout from './components/Layout';
@@ -6,11 +6,11 @@ import Dashboard from './modules/dashboard/Dashboard';
 import ModuleRenderer from './modules/ModuleRenderer';
 import { useSettings } from './hooks/useSettings';
 import WorkspaceSwitcher from './modules/dashboard/WorkspaceSwitcher';
-import { Buildings, ArrowRight, SignOut, Users, Gear } from 'phosphor-react';
+import { Users, Gear } from 'phosphor-react'; 
 import { setTenantId } from './constants/paths';
 import { toast } from 'react-hot-toast';
 
-//  KEMBALIKAN SEMUA WARNA KEMEWAHAN BAPAK
+// 💎 KAMUS WARNA MEWAH (Tactile UI)
 const SHORTCUT_CONFIG = {
   pos: { label: 'Kasir', icon: 'POS', color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'hover:border-amber-500/50' },
   etalase: { label: 'Etalase', icon: 'STORE', color: 'text-emerald-500', bg: 'bg-emerald-500/10', border: 'hover:border-emerald-500/50' },
@@ -21,7 +21,7 @@ const SHORTCUT_CONFIG = {
   pengadaan: { label: 'Supply', icon: 'BUY', color: 'text-teal-500', bg: 'bg-teal-500/10', border: 'hover:border-teal-500/50' },
   lapangan: { label: 'Sales', icon: 'FIELD', color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'hover:border-orange-500/50' },
   pesanan_to: { label: 'Order Hub', icon: 'HUB', color: 'text-indigo-500', bg: 'bg-indigo-500/10', border: 'hover:border-indigo-500/50' },
-  opex: { label: 'OpEx', icon: 'rose-500', color: 'text-rose-500', bg: 'bg-rose-500/10', border: 'hover:border-rose-500/50' },
+  opex: { label: 'OpEx', icon: 'OPEX', color: 'text-rose-500', bg: 'bg-rose-500/10', border: 'hover:border-rose-500/50' },
   payroll: { label: 'Payroll', icon: 'PAY', color: 'text-pink-500', bg: 'bg-pink-500/10', border: 'hover:border-pink-500/50' },
   ledger: { label: 'Ledger', icon: 'BOOK', color: 'text-red-500', bg: 'bg-red-500/10', border: 'hover:border-red-500/50' },
   modal: { label: 'Modal', icon: 'GOLD', color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'hover:border-yellow-500/50' },
@@ -32,7 +32,7 @@ const SHORTCUT_CONFIG = {
   belanja_aset: { label: 'Belanja', icon: 'CART', color: 'text-orange-400', bg: 'bg-orange-400/10', border: 'hover:border-orange-400/50' }
 };
 
-//  KEMBALIKAN SEMUA MENU & SUNTIK LOGIKA BUNGLON
+// 🦎 MENU STRUCTURE DENGAN LOGIKA BUNGLON
 const MENU_STRUCTURE = [
   { category: "Front Office", items: [
     { id: 'dashboard', label: 'Terminal', roles: ['OWNER', 'ADMIN', 'KASIR', 'SALES', 'ADMIN_FINANCE'] },
@@ -74,7 +74,7 @@ const MainApp = () => {
   const [showSwitcher, setShowSwitcher] = useState(!currentWorkspace);
   const [bizType, setBizType] = useState('RETAIL'); 
 
-  //  EFEK BUNGLON: Cek jenis toko saat ini
+  // 🦎 EFEK BUNGLON: Sinkronisasi Workspace & Tipe Bisnis
   useEffect(() => {
     const fetchBizType = async () => {
       if (currentWorkspace) {
@@ -88,6 +88,7 @@ const MainApp = () => {
     fetchBizType();
   }, [currentWorkspace]);
 
+  // 🛰️ LOGIKA PINDAH TERMINAL
   const handleSelectWorkspace = async (code) => {
     if (code === currentWorkspace) {
       setShowSwitcher(false);
@@ -101,7 +102,7 @@ const MainApp = () => {
       setCurrentWorkspace(code); 
       setShowSwitcher(false);
       setActiveMenu('dashboard'); 
-      toast.success(`Terminal ${code} Aktif!`, { id: loadId, icon: '' });
+      toast.success(`Terminal ${code} Aktif!`, { id: loadId, icon: '🚀' });
     } catch (error) {
       toast.error("Gagal pindah terminal.", { id: loadId });
     }
@@ -109,6 +110,7 @@ const MainApp = () => {
 
   const userRole = (userData?.role || 'OWNER').toUpperCase();
 
+  // 🛡️ FILTER MENU BERDASARKAN ROLE & TIPE BISNIS
   const filteredMenus = MENU_STRUCTURE.map(cat => ({
     ...cat,
     items: cat.items.filter(item => {
@@ -142,30 +144,23 @@ const MainApp = () => {
       )}
 
       <Layout 
-        userData={userData}
-        userRole={userRole}
-        filteredMenus={filteredMenus}
-        activeMenu={activeMenu}
-        setActiveMenu={setActiveMenu}
+        userData={userData} userRole={userRole} filteredMenus={filteredMenus}
+        activeMenu={activeMenu} setActiveMenu={setActiveMenu}
         onSignOut={() => setShowSwitcher(true)}
         hideBottomNav={activeMenu !== 'dashboard'}
       >
         {activeMenu === 'dashboard' ? (
           <Dashboard 
-            userData={userData}
-            userRole={userRole}
+            userData={userData} userRole={userRole}
             allowedShortcuts={allowedShortcuts}
             setActiveMenu={setActiveMenu}
             SHORTCUT_CONFIG={SHORTCUT_CONFIG}
-            //  KABEL INI YANG TADI BAPAK LUPA MASUKKAN 
             onLogout={logoutUser} 
             onSwitch={() => setShowSwitcher(true)}
           />
         ) : (
           <ModuleRenderer 
-            activeMenu={activeMenu}
-            userRole={userRole}
-            userData={userData}
+            activeMenu={activeMenu} userRole={userRole} userData={userData}
             onBack={() => setActiveMenu('dashboard')}
           />
         )}

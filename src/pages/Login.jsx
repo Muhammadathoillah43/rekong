@@ -1,23 +1,15 @@
 import React, { useState } from 'react';
-import { Storefront, EnvelopeSimple, Key, Crown, UserCircle, WarningCircle } from 'phosphor-react';
+import { Storefront, UserCircle, Key, EnvelopeSimple, Crown, WarningCircle } from 'phosphor-react';
 import { useAuth } from '../hooks/useAuth';
 
 const Login = ({ onGoToRegister }) => {
   const { login, loading, errorMsg, setErrorMsg } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [accessMode, setAccessMode] = useState('owner'); // Default ke Owner
+  const [accessMode, setAccessMode] = useState('owner');
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setErrorMsg(null);
-
-    // VALIDASI ENTERPRISE: Semua wajib pakai Gmail/Email asli
-    if (!email.includes('@')) {
-      return setErrorMsg("Gunakan alamat Email Gmail asli Anda!");
-    }
-
-    // Langsung tembak login tanpa modifikasi username lagi
     await login(email, password, accessMode);
   };
 
@@ -27,27 +19,25 @@ const Login = ({ onGoToRegister }) => {
       
       <div className="w-full max-w-sm relative z-10">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-zinc-900 border border-zinc-800 shadow-2xl mb-4">
-            <Storefront size={40} weight="duotone" className="text-amber-500" />
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-zinc-900 border border-zinc-800 shadow-2xl mb-4 text-amber-500">
+            <Storefront size={40} weight="duotone" />
           </div>
-          <h1 className="text-3xl font-black text-white tracking-widest uppercase italic leading-none">OBSIDIAN</h1>
-          <p className="text-amber-500 text-[10px] font-bold tracking-[0.3em] uppercase mt-1">Enterprise Market</p>
+          <h1 className="text-3xl font-black text-white tracking-widest uppercase italic leading-none text-center">OBSIDIAN</h1>
         </div>
 
-        {/* Tab Toggle - Tetap ada untuk variasi role, tapi logika email sama */}
         <div className="flex bg-zinc-900/50 p-1 rounded-2xl mb-6 border border-zinc-800">
           <button type="button" onClick={() => setAccessMode('owner')} className={`flex-1 py-3 text-[10px] font-black uppercase rounded-xl flex justify-center items-center gap-2 transition-all ${accessMode === 'owner' ? 'bg-amber-500 text-black shadow-lg' : 'text-zinc-500'}`}>
             <Crown size={16} weight="fill" /> Owner
           </button>
           <button type="button" onClick={() => setAccessMode('karyawan')} className={`flex-1 py-3 text-[10px] font-black uppercase rounded-xl flex justify-center items-center gap-2 transition-all ${accessMode === 'karyawan' ? 'bg-zinc-800 text-amber-500 border border-zinc-700' : 'text-zinc-500'}`}>
-            <UserCircle size={16} weight="bold" /> Karyawan
+            <UserCircle size={16} weight="bold" /> Staf
           </button>
         </div>
 
         {errorMsg && (
           <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-start gap-3 animate-pulse">
             <WarningCircle size={20} className="text-red-500 shrink-0 mt-0.5" />
-            <p className="text-red-500 text-[10px] font-bold uppercase tracking-widest leading-relaxed">{errorMsg}</p>
+            <p className="text-red-500 text-[10px] font-bold leading-relaxed">{errorMsg}</p>
           </div>
         )}
 
@@ -60,7 +50,7 @@ const Login = ({ onGoToRegister }) => {
             <Key className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={20} />
             <input required type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 py-4 pl-12 rounded-2xl text-white outline-none focus:border-amber-500 font-bold placeholder:text-zinc-700 transition-all" />
           </div>
-          <button type="submit" disabled={loading} className="w-full py-4 bg-amber-500 text-black rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] active:scale-95 transition-all mt-2">
+          <button type="submit" disabled={loading} className="w-full py-4 bg-amber-500 text-black rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] active:scale-95 transition-all mt-2 disabled:opacity-50">
             {loading ? 'MENGECEK OTORITAS...' : 'MASUK KE TERMINAL'}
           </button>
         </form>

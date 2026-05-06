@@ -4,32 +4,30 @@ import { toast } from 'react-hot-toast';
 
 export const useAuth = () => {
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState(null); // 👉 Tambahkan ini
+  const [errorMsg, setErrorMsg] = useState(null); 
 
   const login = async (email, password, accessMode) => {
     setLoading(true);
-    setErrorMsg(null); // Reset error setiap kali tombol ditekan
+    setErrorMsg(null); 
     
-    const loadId = toast.loading('Memverifikasi identitas...');
+    const loadId = toast.loading('Memverifikasi Otoritas...');
     
     try {
-      // Validasi Khusus Owner
-      if (accessMode === "owner" && !email.includes('@')) {
-        throw new Error("kredensial-owner-salah");
+      //  VALIDASI: Owner/Staf Wajib Email Asli
+      if (!email.includes('@')) {
+        throw new Error("format-email-salah");
       }
 
       await loginUser(email, password);
-      toast.success('Akses Diterima! Masuk ke Terminal...', { id: loadId, icon: '🚀' });
+      toast.success('Akses Diterima!', { id: loadId, icon: '' });
       return { success: true };
     } catch (error) {
-      let msg = "Terjadi kesalahan sistem";
-      
-      if (error.code === "auth/user-not-found" || error.code === "auth/invalid-credential") msg = "Kredensial tidak valid!";
-      else if (error.code === "auth/wrong-password") msg = "Password salah!";
-      else if (error.message === "kredensial-owner-salah") msg = "Owner wajib gunakan Email asli!";
+      let msg = "Kegagalan enkripsi login";
+      if (error.code === "auth/invalid-credential") msg = "Email atau Password salah!";
+      else if (error.message === "format-email-salah") msg = "Wajib gunakan Email Gmail asli!";
       else if (error.code === "auth/too-many-requests") msg = "Terlalu banyak percobaan. Tunggu sebentar.";
 
-      setErrorMsg(msg); // 👉 Simpan pesan untuk Kotak Alert UI
+      setErrorMsg(msg); 
       toast.error(msg, { id: loadId });
       return { success: false, message: msg };
     } finally {
@@ -37,5 +35,5 @@ export const useAuth = () => {
     }
   };
 
-  return { login, loading, errorMsg, setErrorMsg }; // 👉 Kirim semuanya ke UI
+  return { login, loading, errorMsg, setErrorMsg };
 };

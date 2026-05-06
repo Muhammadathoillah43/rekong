@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect } from "react"; //  Wajib huruf kecil 'import'
 import { auth } from "../firebaseConfig";
 import { onAuthStateChanged } from "firebase/auth";
 import { getUserData } from "../services/userService";
@@ -21,8 +21,7 @@ export const AuthProvider = ({ children }) => {
           const data = await getUserData(currentUser.uid);
           
           if (data) {
-            // 🚀 LOGIKA MULTI-TENANT: Sinkronkan Path Database
-            // Ambil workspace aktif dari database atau fallback ke memori HP
+            //  LOGIKA MULTI-TENANT: Sinkronkan Path Database
             const activeWS = data.active_workspace || localStorage.getItem('company_code');
             
             if (activeWS) {
@@ -33,12 +32,11 @@ export const AuthProvider = ({ children }) => {
             setUserData(data);
             setUser(currentUser);
           } else {
-            // Jika user login tapi profil belum terbuat (User Hantu)
+            // Skenario User baru daftar tapi data belum masuk DB
             setUser(currentUser);
             setUserData(null);
           }
         } else {
-          // User logout
           setUser(null);
           setUserData(null);
         }
@@ -59,8 +57,7 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// 🚀 2. FUNGSI SAKTI (Ini yang tadi bikin error jika hilang)
-// Fungsi ini yang dipanggil oleh MainApp, Login, dll untuk ambil data CEO
+//  2. HOOK SAKTI
 export const useAuthContext = () => {
   const context = useContext(AuthContext);
   if (!context) {
