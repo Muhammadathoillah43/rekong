@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const plugin = require('tailwindcss/plugin');
+
 export default {
   content: [
     "./index.html",
@@ -31,5 +33,29 @@ export default {
       }
     },
   },
-  plugins: [],
+  plugins: [
+    require("tailwindcss-animate"), // 🚀 Mesin Animasi Sultan (Fade, Slide, Zoom)
+    
+    // 🚀 INJEKSI PENGHILANG SCROLLBAR & SCROLLBAR MEWAH
+    plugin(function ({ addUtilities }) {
+      addUtilities({
+        '.scrollbar-hide': {
+          /* IE and Edge */
+          '-ms-overflow-style': 'none',
+          /* Firefox */
+          'scrollbar-width': 'none',
+          /* Safari and Chrome */
+          '&::-webkit-scrollbar': {
+            display: 'none'
+          }
+        },
+        '.custom-scrollbar': {
+          '&::-webkit-scrollbar': { width: '4px' },
+          '&::-webkit-scrollbar-track': { background: 'transparent' },
+          '&::-webkit-scrollbar-thumb': { background: '#27272a', borderRadius: '10px' }, // zinc-800
+          '&::-webkit-scrollbar-thumb:hover': { background: '#f59e0b' }, // amber-500
+        }
+      })
+    })
+  ],
 }

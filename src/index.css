@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 🚀 ANIMASI LOADING SPLASH SCREEN (MILIK BAPAK) */
 @keyframes meledak {
   0% { transform: scale(0.5) rotate(-10deg); opacity: 0; filter: blur(10px); }
   100% { transform: scale(1) rotate(0deg); opacity: 1; filter: blur(0); }
@@ -19,4 +20,22 @@
   .animasi-logo { animation: meledak 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
   .animasi-teks { animation: teks-naik 1s ease-out 0.5s forwards; opacity: 0; }
   .animasi-progress { animation: lari-emas 3s linear forwards; }
+}
+
+/* ========================================================= */
+/* 🛑 JURUS MUTLAK ANTI PULL-TO-REFRESH CHROME ANDROID/IOS   */
+/* ========================================================= */
+
+html, body {
+  /* Membunuh fitur refresh saat layar ditarik dari atas ke bawah */
+  overscroll-behavior-y: none; 
+  /* Mencegah web tergeser aneh ke kanan/kiri */
+  overscroll-behavior-x: none; 
+  /* Memastikan background hitam tidak ada celah putih */
+  background-color: black; 
+}
+
+/* Memastikan area dalam laci/menu yang panjang tetap bisa di-scroll dengan aman */
+.custom-scrollbar, .overflow-y-auto {
+  overscroll-behavior-y: contain; 
 }
