@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, push, set, serverTimestamp } from 'firebase/database';
-import { getTenantPath } from '../constants/paths';
+import { toast } from 'react-hot-toast'; // 👈 Tambahkan Toast
 
 const SkuRegistry = ({ metadata, onClose }) => {
   const [formData, setFormData] = useState({ 
@@ -16,6 +16,9 @@ const SkuRegistry = ({ metadata, onClose }) => {
   const [imgPreview, setImgPreview] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  // 🚀 RADAR IDENTITAS PERUSAHAAN
+  const companyCode = localStorage.getItem('company_code');
+
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -27,14 +30,18 @@ const SkuRegistry = ({ metadata, onClose }) => {
 
   const handleSaveItem = async (e) => {
     e.preventDefault();
-    if (!formData.nama || !formData.sku) return;
-    const targetPath = getTenantPath('MasterData_Barang');
-    if (targetPath.includes('ERROR_NO_TENANT')) return alert("Sesi tidak valid!");
+    if (!formData.nama || !formData.sku) return toast.error("Nama dan SKU Wajib Diisi!");
+    if (!companyCode) return toast.error("Sesi tidak valid! Silakan Relogin.");
     
     setIsProcessing(true);
+    const loadId = toast.loading("Mendaftarkan Aset ke Database...");
+    
     try {
+      // 🚀 JALUR BARU MULTI-TENANT V8
+      const targetPath = `Workspaces/${companyCode}/Data/Products`;
       const fallbackImage = `https://ui-avatars.com/api/?name=${formData.kategori || 'Asset'}&background=amber&color=000&size=128`;
       const newItemRef = push(ref(database, targetPath));
+      
       await set(newItemRef, { 
         ...formData, 
         nama: formData.nama.toUpperCase(), sku: formData.sku.toUpperCase(),
@@ -44,18 +51,25 @@ const SkuRegistry = ({ metadata, onClose }) => {
         stokGudang: 0, stokEtalase: 0, stokToko: 0, lastHpp: 0,   
         createdAt: serverTimestamp() 
       });
-      alert("ASSET BERHASIL DIDAFTARKAN!");
+      
+      toast.success("Aset Resmi Terdaftar!", { id: loadId, icon: '💎' });
       onClose(); 
-    } catch (err) { alert("Error: " + err.message); } finally { setIsProcessing(false); }
+    } catch (err) { 
+      toast.error("Gagal mendaftar: " + err.message, { id: loadId }); 
+    } finally { 
+      setIsProcessing(false); 
+    }
   };
 
   const addMetadata = (type) => {
     const val = prompt(`Input ${type} Baru:`);
-    if (val) {
+    if (val && companyCode) {
       const upperVal = val.toUpperCase();
-      set(ref(database, `Master_Metadata/${type}/${upperVal}`), upperVal);
+      // 🚀 JALUR METADATA MULTI-TENANT V8
+      set(ref(database, `Workspaces/${companyCode}/Data/Master_Metadata/${type}/${upperVal}`), upperVal);
       setFormData(prev => ({ ...prev, [type.toLowerCase()]: upperVal }));
       setActivePicker(null);
+      toast.success(`${upperVal} ditambahkan ke ${type}`);
     }
   };
 

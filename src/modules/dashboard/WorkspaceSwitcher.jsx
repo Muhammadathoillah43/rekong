@@ -1,17 +1,49 @@
-import React, { useState } from 'react';
-import { Buildings, ArrowRight, X, CircleWavyCheck, Plus, Storefront, Coffee, GameController } from 'phosphor-react';
+import React, { useState, useEffect } from 'react';
+import { Buildings, ArrowRight, X, CircleWavyCheck, Plus, Storefront, Coffee, GameController, CircleNotch } from 'phosphor-react';
 import { createNewWorkspace } from '../../services/authService';
 import { useAuthContext } from '../../context/AuthContext';
 import { toast } from 'react-hot-toast';
+import { database } from '../../firebaseConfig'; // 👈 Import database
+import { ref, get } from 'firebase/database'; // 👈 Import fungsi get
 
 const WorkspaceSwitcher = ({ workspaces, currentWS, onSelect, onClose }) => {
   const { user } = useAuthContext();
-  const list = Object.keys(workspaces || {});
   
+  // 🚀 STATE UNTUK DAFTAR TERMINAL DINAMIS
+  const [wsList, setWsList] = useState([]);
+  const [isScanning, setIsScanning] = useState(true);
+
   // State untuk mode formulir
   const [isCreating, setIsCreating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({ perusahaan: '', alamat: '', whatsapp: '', tipeBisnis: 'RETAIL' });
+
+  // 🚀 RADAR PENANGKAP NAMA PERUSAHAAN DARI DATABASE
+  useEffect(() => {
+    const fetchNames = async () => {
+      if (!workspaces) return;
+      setIsScanning(true);
+      const codes = Object.keys(workspaces);
+      const data = [];
+
+      for (const code of codes) {
+        try {
+          const snap = await get(ref(database, `Workspaces/${code}/Settings/name`));
+          data.push({
+            code,
+            name: snap.exists() ? snap.val() : 'Terminal Tak Dikenal'
+          });
+        } catch (e) {
+          data.push({ code, name: code });
+        }
+      }
+      setWsList(data);
+      setIsScanning(false);
+    };
+    
+    // Hanya scan jika tidak sedang dalam mode bikin cabang baru
+    if (!isCreating) fetchNames();
+  }, [workspaces, isCreating]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -87,20 +119,32 @@ const WorkspaceSwitcher = ({ workspaces, currentWS, onSelect, onClose }) => {
           /* 🏢 MODE DAFTAR CABANG (TAMPILAN AWAL) */
           <div className="animate-in slide-in-from-left-8 duration-300">
             <div className="space-y-4 max-h-[55vh] overflow-y-auto custom-scrollbar pr-2">
-              {list.map(code => (
-                <button key={code} onClick={() => onSelect(code)} className={`w-full p-5 rounded-[2rem] border flex items-center justify-between transition-all active:scale-95 group shadow-2xl ${currentWS === code ? 'bg-amber-500 border-amber-400 text-black' : 'bg-zinc-900/50 border-zinc-800 text-white hover:border-amber-500/50'}`}>
-                  <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ${currentWS === code ? 'bg-black/10 border-black/20 text-black' : 'bg-zinc-950 border-zinc-800 text-amber-500'}`}>
-                      <Buildings size={24} weight={currentWS === code ? "fill" : "duotone"} />
+              
+              {/* 🚀 EFEK LOADING SCAN JARINGAN */}
+              {isScanning ? (
+                <div className="flex flex-col items-center justify-center py-10 text-amber-500">
+                  <CircleNotch size={32} className="animate-spin mb-2" />
+                  <p className="text-[10px] font-black uppercase tracking-widest">Memindai Jaringan...</p>
+                </div>
+              ) : (
+                wsList.map(ws => (
+                  <button key={ws.code} onClick={() => onSelect(ws.code)} className={`w-full p-5 rounded-[2rem] border flex items-center justify-between transition-all active:scale-95 group shadow-2xl ${currentWS === ws.code ? 'bg-amber-500 border-amber-400 text-black' : 'bg-zinc-900/50 border-zinc-800 text-white hover:border-amber-500/50'}`}>
+                    <div className="flex items-center gap-4">
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors ${currentWS === ws.code ? 'bg-black/10 border-black/20 text-black' : 'bg-zinc-950 border-zinc-800 text-amber-500'}`}>
+                        <Buildings size={24} weight={currentWS === ws.code ? "fill" : "duotone"} />
+                      </div>
+                      <div className="text-left w-[160px]">
+                         <p className={`text-[9px] font-black uppercase tracking-widest ${currentWS === ws.code ? 'text-black/60' : 'text-zinc-500'}`}>{ws.code}</p>
+                         {/* 🏢 NAMA ASLI PERUSAHAAN MUNCUL DI SINI */}
+                         <p className={`font-black italic uppercase tracking-tighter text-sm truncate ${currentWS === ws.code ? 'text-black' : 'text-white'}`}>
+                           {ws.name}
+                         </p>
+                      </div>
                     </div>
-                    <div className="text-left">
-                       <p className={`text-[9px] font-black uppercase tracking-widest ${currentWS === code ? 'text-black/60' : 'text-zinc-500'}`}>{code}</p>
-                       <p className={`font-black italic uppercase tracking-tighter text-sm ${currentWS === code ? 'text-black' : 'text-white'}`}>Obsidian Unit</p>
-                    </div>
-                  </div>
-                  {currentWS === code ? <CircleWavyCheck size={24} weight="fill" className="text-black" /> : <ArrowRight size={20} className="text-zinc-700 group-hover:text-amber-500 transition-colors" />}
-                </button>
-              ))}
+                    {currentWS === ws.code ? <CircleWavyCheck size={24} weight="fill" className="text-black" /> : <ArrowRight size={20} className="text-zinc-700 group-hover:text-amber-500 transition-colors" />}
+                  </button>
+                ))
+              )}
             </div>
 
             <button onClick={() => setIsCreating(true)} className="w-full mt-6 py-4 rounded-[1.5rem] border border-dashed border-zinc-700 bg-zinc-900/30 text-zinc-400 hover:text-amber-500 hover:border-amber-500/50 flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all">

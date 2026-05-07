@@ -1,43 +1,44 @@
 import React from 'react';
+import { MagnifyingGlass, Package, Storefront } from 'phosphor-react';
 
-const OpnamePicker = ({ logic }) => (
-  <div className={`w-full md:w-[40%] flex-col border-r border-zinc-900 min-h-0 relative ${logic.activeTab === 'PICKER' ? 'flex' : 'hidden md:flex'}`}>
-    
-    <div className="shrink-0 bg-zinc-950 p-4 md:p-6 border-b border-zinc-900 z-10 shadow-sm">
-       {/* SAKLAR ISOLASI LOKASI (SOP 3) */}
-       <div className="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800 mb-4 shadow-inner">
-          <button onClick={()=>logic.setLocationMode('GUDANG')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${logic.locationMode==='GUDANG'?'bg-amber-500 text-black shadow-md':'text-zinc-500'}`}>Gudang Vault</button>
-          <button onClick={()=>logic.setLocationMode('ETALASE')} className={`flex-1 py-2 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${logic.locationMode==='ETALASE'?'bg-amber-500 text-black shadow-md':'text-zinc-500'}`}>Toko / Etalase</button>
-       </div>
-       
-       <input type="text" placeholder={`CARI ASET DI ${logic.locationMode}...`} value={logic.searchPicker} onChange={(e) => logic.setSearchPicker(e.target.value)} className="w-full bg-transparent border-b border-zinc-800 pb-2 text-white text-[11px] font-bold outline-none focus:border-amber-500 uppercase tracking-widest" />
-    </div>
+const OpnamePicker = ({ logic }) => {
+  if (logic.activeTab !== 'PICKER' && window.innerWidth < 768) return null;
 
-    <div className="flex-1 overflow-y-auto space-y-3 p-4 pb-24 md:p-6 scrollbar-hide">
-      {logic.barangList.filter(b => (b.nama||'').toUpperCase().includes(logic.searchPicker.toUpperCase())).map(b => {
-        const isAdded = logic.cart.some(x => x.id === b.id);
-        
-        return (
-          <div 
-             key={b.id} 
-             onClick={() => logic.addToCart(b)} 
-             className={`p-4 border-l-2 ${isAdded ? 'border-amber-500 bg-amber-900/10' : 'border-zinc-800 bg-zinc-900/20 hover:border-amber-500 cursor-pointer'} transition-all flex justify-between items-center group rounded-r-xl shadow-sm relative overflow-hidden`}
-          >
-            <div className="truncate pr-2">
-               <p className="text-[9px] font-black text-amber-500/60 mb-1">{b.sku}</p>
-               <p className="text-xs font-bold text-zinc-300 group-hover:text-white uppercase">{b.nama}</p>
-            </div>
-            
-            {isAdded ? (
-               <div className="text-[8px] font-black text-amber-500 border border-amber-500/50 px-2 py-1 rounded-lg tracking-widest shadow-[0_0_10px_rgba(245,158,11,0.2)]">DIAUDIT ✓</div>
-            ) : (
-               <div className="w-8 h-8 rounded-full border border-zinc-700 flex items-center justify-center text-zinc-400 group-hover:text-amber-500">+</div>
-            )}
-          </div>
-        );
-      })}
+  return (
+    <div className="w-full md:w-1/3 flex flex-col border-r border-zinc-900 bg-zinc-950">
+      <div className="p-4 space-y-4">
+         <div className="flex bg-zinc-900 p-1 rounded-2xl border border-zinc-800">
+            <button onClick={()=>logic.setLocationMode('GUDANG')} className={`flex-1 py-2 text-[8px] font-black uppercase rounded-xl transition-all ${logic.locationMode==='GUDANG'?'bg-amber-500 text-black shadow-lg':'text-zinc-500'}`}>VAULT</button>
+            <button onClick={()=>logic.setLocationMode('ETALASE')} className={`flex-1 py-2 text-[8px] font-black uppercase rounded-xl transition-all ${logic.locationMode==='ETALASE'?'bg-amber-500 text-black shadow-lg':'text-zinc-500'}`}>RAK TOKO</button>
+         </div>
+         <div className="relative">
+            <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" />
+            <input type="text" placeholder="CARI ASET..." value={logic.searchPicker} onChange={e=>logic.setSearchPicker(e.target.value)} className="w-full bg-zinc-900 border border-zinc-800 p-2 pl-9 rounded-xl text-white text-[10px] font-bold uppercase outline-none focus:border-amber-500" />
+         </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-2.5 scrollbar-hide">
+         {logic.barangList.filter(b => (b.nama||'').toUpperCase().includes(logic.searchPicker.toUpperCase())).map(b => {
+            const isAdded = logic.cart.some(x => x.id === b.id);
+            return (
+               <div key={b.id} onClick={() => logic.addToCart(b)} className={`p-4 rounded-2xl border transition-all cursor-pointer flex justify-between items-center ${isAdded ? 'bg-amber-500/10 border-amber-500' : 'bg-zinc-900/50 border-zinc-800 hover:border-amber-500/50'}`}>
+                  <div>
+                     <p className="text-[10px] font-black text-white uppercase">{b.nama}</p>
+                     <p className="text-[7px] text-zinc-500 font-bold uppercase tracking-widest mt-0.5">{b.sku}</p>
+                  </div>
+                  <div className={`w-6 h-6 rounded-full border flex items-center justify-center text-[10px] font-black ${isAdded ? 'bg-amber-500 border-amber-500 text-black' : 'border-zinc-700 text-zinc-500'}`}>
+                     {isAdded ? '✓' : '+'}
+                  </div>
+               </div>
+            );
+         })}
+      </div>
+      
+      <div className="md:hidden p-4 bg-zinc-950 border-t border-zinc-900">
+         <button onClick={()=>logic.setActiveTab('CART')} className="w-full py-4 bg-amber-500 text-black rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg">Lanjut Hitung ({logic.cart.length})</button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default OpnamePicker;

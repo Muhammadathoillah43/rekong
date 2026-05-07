@@ -1,82 +1,79 @@
 import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, onValue, update, serverTimestamp } from 'firebase/database';
-import { getTenantPath } from '../constants/paths';
+import { toast } from 'react-hot-toast';
 
 export const usePelanggan = () => {
   const [customers, setCustomers] = useState([]);
-  const [catalog, setCatalog] = useState([]); // Katalog barang untuk diskon khusus
+  const [catalog, setCatalog] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('totalSpend'); 
-  
-  // States Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCustomer, setEditingCustomer] = useState(null); // Untuk Edit
+  const [editingCustomer, setEditingCustomer] = useState(null);
   const [isDiscountModalOpen, setIsDiscountModalOpen] = useState(false);
   const [selectedCustomerForDiscount, setSelectedCustomerForDiscount] = useState(null);
 
+  const companyCode = localStorage.getItem('company_code');
+
   useEffect(() => {
-    // 1. Ambil Data Pelanggan (Sinkron dengan Kasir)
-    const custRef = ref(database, getTenantPath('MasterData_Pelanggan'));
+    if (!companyCode) return;
+
+    // 🚀 JALUR V8: DATABASE PELANGGAN
+    const custRef = ref(database, `Workspaces/${companyCode}/Data/Customers`);
     const unsubCust = onValue(custRef, (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.val();
-        // Sembunyikan pelanggan "UMUM" dari daftar karena itu bawaan sistem Kasir
-        const list = Object.keys(data).map(key => ({ id: key, ...data[key] })).filter(c => c.id !== 'UMUM');
+        const list = Object.keys(data)
+          .map(key => ({ id: key, ...data[key] }))
+          .filter(c => c.id !== 'UMUM'); // Sembunyikan 'UMUM' agar list eksklusif
         setCustomers(list);
-      } else {
-        setCustomers([]);
-      }
+      } else setCustomers([]);
     });
 
-    // 2. Ambil Katalog Barang (Untuk dropdown pilih diskon produk)
-    const catRef = ref(database, getTenantPath('MasterData_Barang'));
+    // 🚀 JALUR V8: DATABASE PRODUK (Untuk Suntik Diskon VIP)
+    const catRef = ref(database, `Workspaces/${companyCode}/Data/Products`);
     const unsubCat = onValue(catRef, (snapshot) => {
        if (snapshot.exists()) setCatalog(Object.keys(snapshot.val()).map(k => ({ id: k, ...snapshot.val()[k] })));
     });
 
     return () => { unsubCust(); unsubCat(); };
-  }, []);
+  }, [companyCode]);
 
-  // Logika Pencarian dan Pengurutan
   const filteredCustomers = customers
     .filter(c => (c.nama||'').toLowerCase().includes(searchTerm.toLowerCase()) || (c.telepon||'').includes(searchTerm))
-    .sort((a, b) => (b[sortBy] || 0) - (a[sortBy] || 0));
+    .sort((a, b) => (Number(b[sortBy]) || 0) - (Number(a[sortBy]) || 0));
 
-  // 🚀 FUNGSI SIMPAN & EDIT PELANGGAN (KASTA MEMBER)
   const saveCustomer = async (form) => {
+    const loadId = toast.loading("Sinkronisasi Member...");
     try {
       const id = form.id || `CUST-${Date.now()}`;
       const payload = {
         ...form,
         id,
-        nama: form.nama.toUpperCase(),
-        updatedAt: serverTimestamp()
+        nama: (form.nama || '').toUpperCase(),
+        updatedAt: serverTimestamp(),
+        totalSpend: Number(form.totalSpend) || 0,
+        totalHutang: Number(form.totalHutang) || 0,
+        poin: Number(form.poin) || 0
       };
       
-      // Jika pelanggan baru, beri nilai default 0 agar tidak error
-      if (!form.id) {
-         payload.tglDaftar = serverTimestamp();
-         payload.totalSpend = 0;
-         payload.totalItems = 0;
-         payload.totalHutang = 0;
-         payload.poin = 0;
-      }
+      if (!form.id) payload.tglDaftar = serverTimestamp();
 
-      await update(ref(database, getTenantPath(`MasterData_Pelanggan/${id}`)), payload);
+      await update(ref(database, `Workspaces/${companyCode}/Data/Customers/${id}`), payload);
+      toast.success("Database Member Diperbarui!", { id: loadId });
       setIsModalOpen(false);
       setEditingCustomer(null);
-    } catch (err) { alert(err.message); }
+    } catch (err) { toast.error(err.message, { id: loadId }); }
   };
 
-  // 🎁 FUNGSI SUNTIK DISKON KHUSUS PER PELANGGAN
   const saveCustomDiscount = async (custId, barangId, diskonPersen) => {
+     const loadId = toast.loading("Menyuntikkan Diskon VIP...");
      try {
-        await update(ref(database, getTenantPath(`MasterData_Pelanggan/${custId}/diskonKhusus`)), {
+        await update(ref(database, `Workspaces/${companyCode}/Data/Customers/${custId}/diskonKhusus`), {
            [barangId]: Number(diskonPersen)
         });
-        alert("Berhasil! Saat pelanggan ini beli barang tersebut, Kasir otomatis memotong harganya!");
-     } catch (err) { alert(err.message); }
+        toast.success("Diskon Terkunci di Terminal Kasir!", { id: loadId });
+     } catch (err) { toast.error(err.message, { id: loadId }); }
   };
 
   return { 

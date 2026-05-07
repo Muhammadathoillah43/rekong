@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, onValue, update, serverTimestamp, increment, push } from 'firebase/database';
-import { getTenantPath } from '../constants/paths';
+import { toast } from 'react-hot-toast'; // 👈 1. Tambahkan Toast Sultan
 
 export const useEtalase = () => {
   const [items, setItems] = useState([]);
@@ -15,39 +15,68 @@ export const useEtalase = () => {
   const [adjustReason, setAdjustReason] = useState('KOREKSI'); 
   const [isProcessing, setIsProcessing] = useState(false);
 
+  // 🚀 2. RADAR IDENTITAS PERUSAHAAN
+  const companyCode = localStorage.getItem('company_code');
+
   useEffect(() => {
-    const unsub = onValue(ref(database, getTenantPath('MasterData_Barang')), (s) => {
+    if (!companyCode) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    // 🚀 3. TARIK DATA LANGSUNG DARI BRANKAS GUDANG (MULTI-TENANT V8)
+    const unsub = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
       if (s.exists()) {
         const data = Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] }));
         setItems(data);
-      } else setItems([]);
+      } else {
+        setItems([]);
+      }
       setLoading(false);
     });
+    
     return () => unsub();
-  }, []);
+  }, [companyCode]);
 
   const handleQuickAdjust = async () => {
     if (!selectedItem || !adjustQty) return;
+    if (!companyCode) return toast.error("Sesi Perusahaan tidak valid!");
+
     setIsProcessing(true);
+    const loadId = toast.loading("Memperbarui Rak Etalase...");
+
     try {
       const tgl = serverTimestamp();
       const updates = {};
       const diff = Number(adjustQty);
 
-      updates[getTenantPath(`MasterData_Barang/${selectedItem.id}/stokToko`)] = increment(diff);
+      // 🚀 4. INJEKSI UPDATE STOK TOKO/ETALASE
+      updates[`Workspaces/${companyCode}/Data/Products/${selectedItem.id}/stokToko`] = increment(diff);
 
-      const ledgerKey = push(ref(database, getTenantPath('Stock_Ledger'))).key;
-      updates[getTenantPath(`Stock_Ledger/${ledgerKey}`)] = {
-        barangId: selectedItem.id, sku: selectedItem.sku, nama: selectedItem.nama,
-        tipe: 'ADJUSTMENT_ETALASE', qty: diff, keterangan: adjustReason, tanggal: tgl
+      // 🚀 5. CATAT KE BUKU BESAR (STOCK LEDGER)
+      const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
+      updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = {
+        transaksiId: `ADJ-${Date.now()}`,
+        barangId: selectedItem.id, 
+        sku: selectedItem.sku, 
+        nama: selectedItem.nama,
+        tipe: 'ADJUSTMENT_ETALASE', 
+        qty: diff, 
+        keterangan: adjustReason, 
+        tanggal: tgl
       };
 
       await update(ref(database), updates);
+      
       setSelectedItem(null);
       setAdjustQty('');
-      alert("RAK BERHASIL DIPERBARUI!");
-    } catch (e) { alert(e.message); }
-    finally { setIsProcessing(false); }
+      toast.success("RAK BERHASIL DIPERBARUI!", { id: loadId, icon: '🛒' });
+    } catch (e) { 
+      toast.error("Gagal: " + e.message, { id: loadId }); 
+    } finally { 
+      setIsProcessing(false); 
+    }
   };
 
   return {

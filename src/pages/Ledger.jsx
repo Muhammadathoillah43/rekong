@@ -1,100 +1,131 @@
-import React, { useState, useEffect } from 'react';
-import { database } from '../firebaseConfig';
-import { ref, onValue } from 'firebase/database';
+import React, { useState } from 'react';
+import { useLedger } from '../hooks/useLedger';
+import { usePermission } from '../hooks/usePermission';
+import DeniedUI from '../components/DeniedUI';
+import { MagnifyingGlass, Wallet, ArrowUpRight, ArrowDownLeft, X, CheckCircle } from 'phosphor-react';
 
-const Ledger = () => {
-  const [activeTab, setActiveTab] = useState('Piutang');
-  const [data, setData] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+const Ledger = ({ userRole }) => {
+  const logic = useLedger();
+  const perms = usePermission(userRole, 'ledger'); // 🛡️ SENSOR CCTV
+  const [payInput, setPayInput] = useState('');
 
-  // LOGIKA BYPASS: Agar tidak perlu import getTenantPath
-  const companyCode = localStorage.getItem('company_code') || 'rekong-e0790';
+  if (!perms.read && !perms.loading) return <DeniedUI module="Finance Ledger" />;
 
-  useEffect(() => {
-    setLoading(true);
-    // Path langsung ke jantung database
-    const dbRef = ref(database, `Tenants/${companyCode}/Ledger/${activeTab}`);
-    
-    const unsubscribe = onValue(dbRef, (snapshot) => {
-      const result = [];
-      let totalTagihan = 0;
-      if (snapshot.exists()) {
-        Object.entries(snapshot.val()).forEach(([id, val]) => {
-          result.push({ id, ...val });
-          totalTagihan += (Number(val.total_tagihan) - (Number(val.total_bayar) || 0));
-        });
-      }
-      setData(result.reverse());
-      setTotal(totalTagihan);
-      setLoading(false);
-    }, (error) => {
-      console.error("Firebase Error:", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [activeTab, companyCode]);
-
-  const formatIDR = (num) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
+  const formatIDR = (num) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num || 0);
 
   return (
-    <div className="p-4 md:p-8 min-h-screen bg-zinc-950 text-zinc-300">
-      <div className="mb-8 pt-4">
-        <h1 className="text-3xl font-black italic tracking-tighter text-white uppercase leading-none">Finance Ledger</h1>
-        <p className="text-[9px] font-bold text-zinc-500 uppercase tracking-[0.5em] mt-2 italic">Arus Kas Tempo</p>
-      </div>
-
-      {/* BOX TOTAL */}
-      <div className={`p-6 rounded-[2.5rem] border ${activeTab === 'Piutang' ? 'border-amber-500/30 bg-amber-500/5' : 'border-red-500/30 bg-red-500/5'} mb-8 transition-all`}>
-        <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1">Total {activeTab}</p>
-        <h2 className={`text-4xl font-black ${activeTab === 'Piutang' ? 'text-amber-500' : 'text-red-500'}`}>{formatIDR(total)}</h2>
-      </div>
-
-      {/* TOMBOL TAB */}
-      <div className="flex bg-zinc-900 p-1.5 rounded-[2rem] mb-8 border border-zinc-800 shadow-inner">
-        <button 
-          onClick={() => setActiveTab('Piutang')}
-          className={`flex-1 py-4 rounded-[1.7rem] text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'Piutang' ? 'bg-zinc-800 text-amber-500 shadow-xl' : 'text-zinc-600'}`}
-        >
-          Piutang
-        </button>
-        <button 
-          onClick={() => setActiveTab('Hutang')}
-          className={`flex-1 py-4 rounded-[1.7rem] text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'Hutang' ? 'bg-zinc-800 text-red-500 shadow-xl' : 'text-zinc-600'}`}
-        >
-          Hutang
-        </button>
-      </div>
-
-      {/* DAFTAR TRANSAKSI */}
-      <div className="space-y-4 pb-32">
-        {loading ? (
-          <div className="text-center py-10 animate-pulse text-[10px] font-black tracking-[0.3em]">SYNCHRONIZING...</div>
-        ) : data.length === 0 ? (
-          <div className="text-center py-20 border border-dashed border-zinc-800 rounded-[3rem] text-zinc-600 italic text-xs uppercase tracking-widest">
-            Belum Ada Data {activeTab}
-          </div>
-        ) : data.map((item) => (
-          <div key={item.id} className="bg-zinc-900/40 border border-zinc-800 p-6 rounded-[2.5rem] hover:border-zinc-700 transition-all">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <p className="text-[8px] font-black text-zinc-500 uppercase tracking-widest mb-1">{item.tanggal}</p>
-                <h3 className="text-lg font-black text-white uppercase leading-tight">{item.nama}</h3>
-              </div>
-              <div className="text-right">
-                <p className="text-[7px] font-black text-zinc-500 uppercase mb-1">Sisa</p>
-                <p className={`text-md font-black ${activeTab === 'Piutang' ? 'text-amber-500' : 'text-red-500'}`}>
-                  {formatIDR(item.total_tagihan - (item.total_bayar || 0))}
-                </p>
-              </div>
-            </div>
-            <button className="w-full py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-full text-[9px] font-black uppercase tracking-widest transition-all active:scale-95">
-              Bayar Cicilan
+    <div className="w-full">
+      {/* 🚀 TAB SWITCHER & SEARCH (Sticky) */}
+      <div className="p-4 bg-zinc-950/50 backdrop-blur-md sticky top-0 z-30 border-b border-zinc-900 space-y-4">
+         <div className="flex bg-zinc-900 p-1 rounded-2xl border border-zinc-800 shadow-inner">
+            <button 
+               onClick={() => logic.setMode('PIUTANG')}
+               className={`flex-1 py-3 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${logic.mode === 'PIUTANG' ? 'bg-emerald-500 text-black shadow-lg' : 'text-zinc-500'}`}
+            >
+               <ArrowDownLeft size={16} weight="bold"/> Piutang Member
             </button>
-          </div>
-        ))}
+            <button 
+               onClick={() => logic.setMode('HUTANG')}
+               className={`flex-1 py-3 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${logic.mode === 'HUTANG' ? 'bg-red-600 text-white shadow-lg' : 'text-zinc-500'}`}
+            >
+               <ArrowUpRight size={16} weight="bold"/> Hutang Supplier
+            </button>
+         </div>
+
+         <div className="relative">
+            <MagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={16} />
+            <input 
+               type="text" placeholder={`CARI NAMA ${logic.mode}...`} 
+               value={logic.searchTerm} onChange={e => logic.setSearchTerm(e.target.value)}
+               className="w-full bg-zinc-900 border border-zinc-800 py-3 pl-11 pr-4 rounded-xl text-white outline-none focus:border-amber-500 text-[10px] font-bold uppercase shadow-inner placeholder:text-zinc-700"
+            />
+         </div>
       </div>
+
+      {/* 📊 LIST DATA */}
+      <div className="p-4 space-y-4">
+         {logic.loading ? (
+            <div className="py-20 text-center animate-pulse text-[8px] font-black uppercase tracking-[0.5em] text-zinc-800">Auditing Vault...</div>
+         ) : logic.filteredRecords.length === 0 ? (
+            <div className="py-20 text-center border border-dashed border-zinc-800 rounded-[2.5rem]">
+               <p className="text-[10px] font-black text-zinc-700 uppercase tracking-widest italic">Tidak ada tagihan aktif</p>
+            </div>
+         ) : logic.filteredRecords.map(item => (
+            <div key={item.id} className="bg-zinc-900/40 border border-zinc-800 p-6 rounded-[2.5rem] flex justify-between items-center shadow-xl relative overflow-hidden group transition-all hover:border-amber-500/30">
+               <div className="flex items-center gap-4 relative z-10">
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border ${logic.mode === 'PIUTANG' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : 'bg-red-500/10 border-red-500/20 text-red-500'}`}>
+                     <Wallet size={24} weight="duotone" />
+                  </div>
+                  <div>
+                     <h3 className="text-white font-black uppercase text-xs tracking-tight">{item.nama}</h3>
+                     <p className="text-[7px] text-zinc-600 font-bold uppercase tracking-widest">{item.id}</p>
+                  </div>
+               </div>
+
+               <div className="text-right relative z-10">
+                  <span className="text-[7px] text-zinc-500 font-bold uppercase block mb-1">Outstanding</span>
+                  <span className={`text-sm font-black ${logic.mode === 'PIUTANG' ? 'text-emerald-400' : 'text-red-500'}`}>
+                     {formatIDR(item.totalHutang)}
+                  </span>
+                  
+                  {/* 🛡️ IZIN UPDATE: Tombol Update hanya muncul jika diizinkan di Setting */}
+                  {perms.update && (
+                     <button 
+                        onClick={() => { logic.setSelectedRecord(item); logic.setIsPaymentOpen(true); }}
+                        className="mt-3 block w-full bg-zinc-950 border border-zinc-800 text-white py-2 rounded-xl text-[8px] font-black uppercase hover:border-amber-500 active:scale-95 transition-all"
+                     >
+                        Bayar Cicilan
+                     </button>
+                  )}
+               </div>
+               
+               {/* Background Glow Deco */}
+               <div className={`absolute -right-4 -bottom-4 w-24 h-24 blur-[40px] opacity-10 ${logic.mode === 'PIUTANG' ? 'bg-emerald-500' : 'bg-red-600'}`}></div>
+            </div>
+         ))}
+      </div>
+
+      {/* 💳 PAYMENT BOTTOM SHEET (Gaya PWA V8) */}
+      {logic.isPaymentOpen && (
+         <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in fade-in duration-300">
+            <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-t-[2.5rem] sm:rounded-[2.5rem] p-8 shadow-2xl animate-in slide-in-from-bottom-10">
+               <div className="w-12 h-1 bg-zinc-800 rounded-full mx-auto mb-6 sm:hidden"></div>
+               
+               <div className="flex justify-between items-start mb-8">
+                  <div>
+                     <h2 className="text-white font-black text-sm uppercase flex items-center gap-2">
+                        {logic.mode === 'PIUTANG' ? 'Terima Angsuran' : 'Bayar Tagihan'}
+                     </h2>
+                     <p className="text-[9px] text-zinc-500 font-bold uppercase tracking-widest mt-1.5">{logic.selectedRecord?.nama}</p>
+                  </div>
+                  <button onClick={() => logic.setIsPaymentOpen(false)} className="text-zinc-600 bg-zinc-900 rounded-full p-2"><X size={18} /></button>
+               </div>
+
+               <div className="space-y-6">
+                  <div className="bg-zinc-950 border border-zinc-800 p-5 rounded-2xl shadow-inner text-center">
+                     <span className="text-[7px] text-zinc-600 font-black uppercase tracking-widest">Sisa Tagihan</span>
+                     <div className="text-2xl font-black text-white mt-1.5">{formatIDR(logic.selectedRecord?.totalHutang)}</div>
+                  </div>
+
+                  <div className="space-y-2">
+                     <label className="text-[8px] font-black text-zinc-500 uppercase px-2">Input Nominal (Rp)</label>
+                     <input 
+                        autoFocus type="number" placeholder="0" 
+                        value={payInput} onChange={e => setPayInput(e.target.value)}
+                        className="w-full bg-zinc-900 border border-zinc-800 p-5 rounded-2xl text-white font-black text-2xl outline-none focus:border-amber-500 text-center" 
+                     />
+                  </div>
+
+                  <button 
+                     onClick={() => { logic.processPayment(payInput); setPayInput(''); }}
+                     className={`w-full py-4 rounded-2xl font-black uppercase text-[10px] tracking-[0.2em] shadow-lg active:scale-95 transition-all flex items-center justify-center gap-3 ${logic.mode === 'PIUTANG' ? 'bg-emerald-500 text-black' : 'bg-red-600 text-white'}`}
+                  >
+                     <CheckCircle size={20} weight="bold"/> Konfirmasi Sinkronisasi
+                  </button>
+               </div>
+            </div>
+         </div>
+      )}
     </div>
   );
 };

@@ -1,54 +1,55 @@
 import React from 'react';
 import { usePromo } from '../hooks/usePromo';
+import { usePermission } from '../hooks/usePermission'; // 🛡️ SENSOR CCTV
 import PromoList from '../components/PromoList';
 import PromoFormSheet from '../components/PromoFormSheet';
-import { MagnifyingGlass, Megaphone, Plus } from 'phosphor-react';
+import DeniedUI from '../components/DeniedUI';
+import { MagnifyingGlass, Plus } from 'phosphor-react';
 
-const PromoManager = () => {
+const PromoManager = ({ userRole }) => {
   const logic = usePromo();
+  const perms = usePermission(userRole, 'promo'); // 🛡️ AMBIL IZIN PROMO
+
+  if (!perms.read && !perms.loading) return <DeniedUI module="Marketing & Promo" />;
 
   return (
-    <div className="w-full h-full flex flex-col bg-zinc-950 relative pb-24 md:pb-0">
+    <div className="w-full">
       
-      {/* 🚀 STICKY GLASS HEADER */}
-      <div className="shrink-0 sticky top-0 z-20 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-900 px-4 py-5 shadow-sm flex flex-col gap-4">
-        <div className="flex justify-between items-center">
-           <div>
-              <h1 className="text-xl font-black text-rose-500 uppercase tracking-widest leading-none flex items-center gap-2">
-                 <Megaphone weight="fill"/> Marketing
-              </h1>
-              <p className="text-[9px] text-zinc-500 font-bold uppercase tracking-widest mt-1">Sistem Otomasi Promo & Diskon</p>
-           </div>
-           <div className="bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-full flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 bg-rose-500 rounded-full animate-ping"></div>
-              <span className="text-[8px] font-black text-rose-500 uppercase tracking-widest">Engine Active</span>
+      {/* 🔍 SEARCH BAR (Nempel di bawah Global Header) */}
+      <div className="p-4 bg-zinc-950/50 backdrop-blur-md sticky top-0 z-20 border-b border-zinc-900 flex flex-col gap-3">
+        <div className="flex justify-between items-center px-1">
+           <span className="text-[8px] font-black text-rose-500 uppercase tracking-[0.3em]">Campaign Engine V8</span>
+           <div className="flex items-center gap-1.5 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">
+              <div className="w-1 h-1 bg-rose-500 rounded-full animate-ping"></div>
+              <span className="text-[7px] font-black text-rose-500 uppercase">Monitoring</span>
            </div>
         </div>
-
         <div className="relative">
-          <MagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={18} weight="bold" />
+          <MagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={16} weight="bold" />
           <input 
-            type="text" placeholder="CARI NAMA PROMO..." 
+            type="text" placeholder="CARI KAMPANYE..." 
             value={logic.searchTerm} onChange={(e) => logic.setSearchTerm(e.target.value)}
-            className="w-full bg-zinc-900 border border-zinc-800 py-3.5 pl-11 pr-4 rounded-2xl text-white outline-none focus:border-rose-500 text-[10px] font-bold uppercase tracking-widest shadow-inner placeholder:text-zinc-700" 
+            className="w-full bg-zinc-900 border border-zinc-800 py-3 pl-11 pr-4 rounded-xl text-white outline-none focus:border-rose-500 text-[10px] font-black uppercase shadow-inner" 
           />
         </div>
       </div>
 
-      {/* 📦 KATALOG PROMO */}
-      <div className="flex-1 overflow-y-auto p-4 scrollbar-hide">
-         <PromoList logic={logic} />
+      {/* 📦 LIST PROMO */}
+      <div className="p-4">
+         <PromoList logic={logic} perms={perms} />
       </div>
 
-      {/* 🚀 FLOATING ACTION BUTTON (FAB) */}
-      <button 
-         onClick={() => { logic.setSelectedPromo(null); logic.setIsFormOpen(true); }}
-         className="fixed bottom-6 right-6 w-14 h-14 bg-rose-500 text-white rounded-full flex items-center justify-center shadow-[0_10px_30px_rgba(244,63,94,0.4)] z-40 active:scale-90 transition-transform"
-      >
-         <Plus weight="bold" size={24} />
-      </button>
+      {/* 🛡️ IZIN CREATE: Tombol buat promo hanya muncul jika diizinkan */}
+      {perms.create && (
+        <button 
+           onClick={() => { logic.setSelectedPromo(null); logic.setIsFormOpen(true); }}
+           className="fixed bottom-10 right-6 w-14 h-14 bg-rose-500 text-white rounded-full flex items-center justify-center shadow-[0_10px_30px_rgba(244,63,94,0.4)] z-40 active:scale-90 transition-all border-4 border-zinc-950"
+        >
+           <Plus weight="bold" size={28} />
+        </button>
+      )}
 
-      {/* 🗂️ BOTTOM SHEET FORM PROMO */}
+      {/* 🗂️ MODAL FORM */}
       {logic.isFormOpen && <PromoFormSheet logic={logic} />}
 
     </div>

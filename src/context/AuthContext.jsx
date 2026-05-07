@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react"; //  Wajib huruf kecil 'import'
+import React, { createContext, useContext, useState, useEffect } from "react";
 import { auth } from "../firebaseConfig";
 import { onAuthStateChanged } from "firebase/auth";
 import { getUserData } from "../services/userService";
@@ -17,22 +17,31 @@ export const AuthProvider = ({ children }) => {
       setLoading(true);
       try {
         if (currentUser) {
-          // Ambil data profil dari database (Users/uid)
-          const data = await getUserData(currentUser.uid);
           
-          if (data) {
-            //  LOGIKA MULTI-TENANT: Sinkronkan Path Database
-            const activeWS = data.active_workspace || localStorage.getItem('company_code');
+          // 🛑 GEMBOK ANTI-BYPASS VERIFIKASI EMAIL
+          if (!currentUser.emailVerified) {
+            console.warn("Akses ditahan: Email belum diverifikasi.");
+            setUser(null);
+            setUserData(null);
+            return; 
+          }
+
+          // 🚀 SOLUSI BLANK: Menggunakan nama 'userProfile' agar tidak korslet!
+          const userProfile = await getUserData(currentUser.uid);
+          
+          if (userProfile) {
+            // LOGIKA MULTI-TENANT
+            const activeWS = userProfile.active_workspace || localStorage.getItem('company_code');
             
             if (activeWS) {
               setTenantId(activeWS);
               localStorage.setItem('company_code', activeWS);
             }
             
-            setUserData(data);
-            setUser(currentUser);
+            setUserData(userProfile); // Memasukkan data ke sistem
+            setUser(currentUser); // Membuka pintu ke Dashboard
           } else {
-            // Skenario User baru daftar tapi data belum masuk DB
+            // Skenario langka: User ada, tapi profil belum turun dari database
             setUser(currentUser);
             setUserData(null);
           }
@@ -57,7 +66,7 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-//  2. HOOK SAKTI
+// 🚀 2. HOOK SAKTI
 export const useAuthContext = () => {
   const context = useContext(AuthContext);
   if (!context) {
