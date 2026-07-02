@@ -1,82 +1,55 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { database } from '../firebaseConfig';
-import { ref, onValue, update, serverTimestamp, increment, push } from 'firebase/database';
-import { toast } from 'react-hot-toast'; // 👈 1. Tambahkan Toast Sultan
+import { ref, update, serverTimestamp, increment, push } from 'firebase/database';
+import { useFirebaseList, useCompanyCode, workspacePath } from '../utils/firebase';
+import { withToastAsync } from '../utils/toast';
 
 export const useEtalase = () => {
-  const [items, setItems] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [loading, setLoading] = useState(true);
   
-  // State Modal/Bottom Sheet
   const [isReceiverOpen, setIsReceiverOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [adjustQty, setAdjustQty] = useState('');
   const [adjustReason, setAdjustReason] = useState('KOREKSI'); 
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // 🚀 2. RADAR IDENTITAS PERUSAHAAN
-  const companyCode = localStorage.getItem('company_code');
-
-  useEffect(() => {
-    if (!companyCode) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    // 🚀 3. TARIK DATA LANGSUNG DARI BRANKAS GUDANG (MULTI-TENANT V8)
-    const unsub = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
-      if (s.exists()) {
-        const data = Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] }));
-        setItems(data);
-      } else {
-        setItems([]);
-      }
-      setLoading(false);
-    });
-    
-    return () => unsub();
-  }, [companyCode]);
+  const companyCode = useCompanyCode();
+  const { data: items, loading } = useFirebaseList(workspacePath('Products'));
 
   const handleQuickAdjust = async () => {
     if (!selectedItem || !adjustQty) return;
-    if (!companyCode) return toast.error("Sesi Perusahaan tidak valid!");
+    if (!companyCode) return;
 
-    setIsProcessing(true);
-    const loadId = toast.loading("Memperbarui Rak Etalase...");
+    await withToastAsync({
+      setProcessing: setIsProcessing,
+      loadingMsg: "Memperbarui Rak Etalase...",
+      successMsg: "RAK BERHASIL DIPERBARUI!",
+      successIcon: '🛒',
+      fn: async () => {
+        const tgl = serverTimestamp();
+        const updates = {};
+        const diff = Number(adjustQty);
 
-    try {
-      const tgl = serverTimestamp();
-      const updates = {};
-      const diff = Number(adjustQty);
+        updates[`Workspaces/${companyCode}/Data/Products/${selectedItem.id}/stokToko`] = increment(diff);
 
-      // 🚀 4. INJEKSI UPDATE STOK TOKO/ETALASE
-      updates[`Workspaces/${companyCode}/Data/Products/${selectedItem.id}/stokToko`] = increment(diff);
+        const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
+        updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = {
+          transaksiId: `ADJ-${Date.now()}`,
+          barangId: selectedItem.id, 
+          sku: selectedItem.sku, 
+          nama: selectedItem.nama,
+          tipe: 'ADJUSTMENT_ETALASE', 
+          qty: diff, 
+          keterangan: adjustReason, 
+          tanggal: tgl
+        };
 
-      // 🚀 5. CATAT KE BUKU BESAR (STOCK LEDGER)
-      const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
-      updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = {
-        transaksiId: `ADJ-${Date.now()}`,
-        barangId: selectedItem.id, 
-        sku: selectedItem.sku, 
-        nama: selectedItem.nama,
-        tipe: 'ADJUSTMENT_ETALASE', 
-        qty: diff, 
-        keterangan: adjustReason, 
-        tanggal: tgl
-      };
-
-      await update(ref(database), updates);
-      
-      setSelectedItem(null);
-      setAdjustQty('');
-      toast.success("RAK BERHASIL DIPERBARUI!", { id: loadId, icon: '🛒' });
-    } catch (e) { 
-      toast.error("Gagal: " + e.message, { id: loadId }); 
-    } finally { 
-      setIsProcessing(false); 
-    }
+        await update(ref(database), updates);
+        
+        setSelectedItem(null);
+        setAdjustQty('');
+      },
+    });
   };
 
   return {

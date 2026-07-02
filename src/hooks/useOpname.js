@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
-import { ref, update, push, serverTimestamp, onValue } from 'firebase/database';
+import { ref, update, push, serverTimestamp } from 'firebase/database';
 import { toast } from 'react-hot-toast';
+import { useFirebaseList, useCompanyCode, workspacePath } from '../utils/firebase';
+import { withToastAsync } from '../utils/toast';
 
 export const useOpname = () => {
   const [viewMode, setViewMode] = useState('DRAFTING');
   const [activeTab, setActiveTab] = useState('PICKER'); 
-  const [barangList, setBarangList] = useState([]);
-  const [historyData, setHistoryData] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [locationMode, setLocationMode] = useState('GUDANG'); 
   const [searchPicker, setSearchPicker] = useState('');
@@ -16,27 +16,12 @@ export const useOpname = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState(null);
 
-  const companyCode = localStorage.getItem('company_code');
-
-  useEffect(() => {
-    if (!companyCode) return;
-
-    // 🚀 JALUR V8: DATABASE PRODUK
-    const unsubBarang = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (snapshot) => {
-      if (snapshot.exists()) {
-        setBarangList(Object.keys(snapshot.val()).map(key => ({ id: key, ...snapshot.val()[key] })));
-      } else setBarangList([]);
-    });
-
-    // 🚀 JALUR V8: RIWAYAT AUDIT
-    const unsubHistory = onValue(ref(database, `Workspaces/${companyCode}/Data/Opname_History`), (snapshot) => {
-      if (snapshot.exists()) {
-        setHistoryData(Object.values(snapshot.val()).sort((a, b) => (b.waktu || 0) - (a.waktu || 0)));
-      } else setHistoryData([]);
-    });
-
-    return () => { unsubBarang(); unsubHistory(); };
-  }, [companyCode]);
+  const companyCode = useCompanyCode();
+  const { data: barangList } = useFirebaseList(workspacePath('Products'));
+  const { data: historyData } = useFirebaseList(
+    workspacePath('Opname_History'),
+    { transform: (list) => list.sort((a, b) => (b.waktu || 0) - (a.waktu || 0)) }
+  );
 
   useEffect(() => { setCart([]); }, [locationMode]);
 
@@ -57,39 +42,40 @@ export const useOpname = () => {
         if (Number(item.stokFisik) !== item.stokSistem && !item.reason) return toast.error(`Selisih pada ${item.nama} butuh alasan!`);
     }
 
-    const loadId = toast.loading("Sinkronisasi Brankas...");
-    setIsProcessing(true);
-    try {
-      const opnameId = `OPN-${Date.now()}`;
-      const updates = {};
+    await withToastAsync({
+      setProcessing: setIsProcessing,
+      loadingMsg: "Sinkronisasi Brankas...",
+      successMsg: "AUDIT SELESAI & STOK DISEALAHKAN!",
+      fn: async () => {
+        const opnameId = `OPN-${Date.now()}`;
+        const updates = {};
 
-      updates[`Workspaces/${companyCode}/Data/Opname_History/${opnameId}`] = {
-        opnameId, auditor: auditorName.toUpperCase(), lokasi: locationMode,
-        items: cart, waktu: serverTimestamp()
-      };
+        updates[`Workspaces/${companyCode}/Data/Opname_History/${opnameId}`] = {
+          opnameId, auditor: auditorName.toUpperCase(), lokasi: locationMode,
+          items: cart, waktu: serverTimestamp()
+        };
 
-      cart.forEach(item => {
-        const fisik = Number(item.stokFisik);
-        const selisih = fisik - item.stokSistem;
+        cart.forEach(item => {
+          const fisik = Number(item.stokFisik);
+          const selisih = fisik - item.stokSistem;
 
-        if (selisih !== 0) {
-           const field = locationMode === 'GUDANG' ? 'stokGudang' : 'stokToko';
-           updates[`Workspaces/${companyCode}/Data/Products/${item.id}/${field}`] = fisik;
+          if (selisih !== 0) {
+             const field = locationMode === 'GUDANG' ? 'stokGudang' : 'stokToko';
+             updates[`Workspaces/${companyCode}/Data/Products/${item.id}/${field}`] = fisik;
 
-           const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
-           updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = {
-              transaksiId: opnameId, barangId: item.id, sku: item.sku, nama: item.nama,
-              tipe: selisih > 0 ? 'ADJUSTMENT_PLUS' : 'ADJUSTMENT_MINUS', 
-              qty: Math.abs(selisih), keterangan: `OPNAME ${locationMode}: ${item.reason}`, tanggal: serverTimestamp()
-           };
-        }
-      });
+             const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
+             updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = {
+                transaksiId: opnameId, barangId: item.id, sku: item.sku, nama: item.nama,
+                tipe: selisih > 0 ? 'ADJUSTMENT_PLUS' : 'ADJUSTMENT_MINUS', 
+                qty: Math.abs(selisih), keterangan: `OPNAME ${locationMode}: ${item.reason}`, tanggal: serverTimestamp()
+             };
+          }
+        });
 
-      await update(ref(database), updates);
-      toast.success("AUDIT SELESAI & STOK DISEALAHKAN!", { id: loadId });
-      setCart([]); setAuditorName(''); setViewMode('HISTORY');
-    } catch (e) { toast.error(e.message, { id: loadId }); } 
-    finally { setIsProcessing(false); }
+        await update(ref(database), updates);
+        setCart([]); setAuditorName(''); setViewMode('HISTORY');
+      },
+    });
   };
 
   return {

@@ -1,25 +1,13 @@
 import React from 'react';
 import { PencilSimple, Tag } from 'phosphor-react';
+import LoadingSpinner from './common/LoadingSpinner';
+import { filterByNameOrSku } from '../utils/search';
+import { formatIDR } from '../utils/format';
 
 const EtalaseCatalog = ({ logic }) => {
-  // 💰 Formatter Rupiah Indonesia
-  const formatIDR = (val) => new Intl.NumberFormat('id-ID', { 
-    style: 'currency', currency: 'IDR', maximumFractionDigits: 0 
-  }).format(val || 0);
+  const filtered = filterByNameOrSku(logic.items, logic.searchTerm);
 
-  // 🔍 Logika Pencarian
-  const filtered = logic.items.filter(i => 
-    (i.nama||'').toUpperCase().includes(logic.searchTerm.toUpperCase()) || 
-    (i.sku||'').includes(logic.searchTerm)
-  );
-
-  // ⏳ Layar Loading
-  if (logic.loading) return (
-    <div className="py-20 text-center flex flex-col items-center justify-center gap-4">
-       <div className="w-10 h-10 border-4 border-green-500/20 border-t-green-500 rounded-full animate-spin"></div>
-       <span className="font-black text-[10px] text-zinc-500 uppercase tracking-[0.4em]">Syncing Shelf...</span>
-    </div>
-  );
+  if (logic.loading) return <LoadingSpinner color="green" size="lg" label="Syncing Shelf..." />;
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4 px-1">

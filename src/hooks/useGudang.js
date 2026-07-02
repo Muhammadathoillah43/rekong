@@ -1,53 +1,32 @@
 import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, update, remove, onValue } from 'firebase/database';
-import { toast } from 'react-hot-toast'; // 👈 Toast Sultan
+import { useCompanyCode, useFirebaseList } from '../utils/firebase';
+import { withToastAsync } from '../utils/toast';
 
 export const useGudang = () => {
-  const [items, setItems] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isInboundOpen, setIsInboundOpen] = useState(false);
   const [isDraftOpen, setIsDraftOpen] = useState(false);
   
-  const [loading, setLoading] = useState(true);
   const [metadata, setMetadata] = useState({});
 
-  // 🔐 Identitas Cabang & Pengecekan Hak Akses
-  const companyCode = localStorage.getItem('company_code');
+  const companyCode = useCompanyCode();
   const userRole = localStorage.getItem('userRole') || 'OWNER';
   
   const canUseInbound = userRole === 'OWNER' || userRole === 'ADMIN_GUDANG';
   const canUseDraft = userRole === 'OWNER' || userRole === 'ADMIN_GUDANG';
 
+  const { data: items, loading } = useFirebaseList(
+    companyCode ? `Workspaces/${companyCode}/Data/Products` : null,
+    { transform: (list) => list.reverse() }
+  );
+
   useEffect(() => {
-    if (!companyCode) {
-      setLoading(false);
-      return;
-    }
+    if (!companyCode) return;
 
-    setLoading(true);
-
-    // 📡 Menarik Data Barang dari Gudang Utama (Sesuai Struktur V8 Baru)
-    const itemsRef = ref(database, `Workspaces/${companyCode}/Data/Products`);
-    
-    const unsubBarang = onValue(itemsRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.val();
-        // Ubah jadi Array dan balik urutannya agar yang baru di atas
-        const formattedData = Object.keys(data).map(key => ({
-          id: key,
-          ...data[key]
-        })).reverse();
-        setItems(formattedData);
-      } else {
-        setItems([]);
-      }
-      setLoading(false);
-    });
-
-    // 📡 Menarik Data Metadata (Kategori, Merek, dll)
     const metaRef = ref(database, `Workspaces/${companyCode}/Data/Master_Metadata`);
     const unsubMeta = onValue(metaRef, (snapshot) => {
       if (snapshot.exists()) {
@@ -55,40 +34,41 @@ export const useGudang = () => {
       }
     });
 
-    return () => { unsubBarang(); unsubMeta(); };
+    return () => { unsubMeta(); };
   }, [companyCode]);
 
-  // 🧮 Hitung Statistik Audit Mini di Header
   const auditStats = {
     good: items.reduce((acc, item) => acc + (Number(item.stokGudang) || Number(item.stok) || 0), 0),
     bad: 0,
     expired: 0
   };
 
-  // ✏️ Fungsi Edit Nama Barang Cepat
   const handleUpdateNama = async (id, oldName, newName) => {
     if (!newName || newName === oldName) return;
     
-    const loadId = toast.loading("Memperbarui data aset...");
-    try {
-      await update(ref(database, `Workspaces/${companyCode}/Data/Products/${id}`), { 
-        nama: newName.toUpperCase() 
-      });
-      toast.success("Nama aset diperbarui!", { id: loadId, icon: '✅' });
-    } catch (error) {
-      toast.error("Gagal update nama: " + error.message, { id: loadId });
-    }
+    await withToastAsync({
+      setProcessing: () => {},
+      loadingMsg: "Memperbarui data aset...",
+      successMsg: "Nama aset diperbarui!",
+      successIcon: '✅',
+      fn: async () => {
+        await update(ref(database, `Workspaces/${companyCode}/Data/Products/${id}`), { 
+          nama: newName.toUpperCase() 
+        });
+      },
+    });
   };
 
-  // 🗑️ FUNGSI HAPUS ASET (KHUSUS OWNER)
   const handleDeleteItem = async (id) => {
-    const loadId = toast.loading("Melenyapkan aset dari Vault...");
-    try {
-      await remove(ref(database, `Workspaces/${companyCode}/Data/Products/${id}`));
-      toast.success("Aset berhasil dilenyapkan!", { id: loadId, icon: '💥' });
-    } catch (error) {
-      toast.error("Gagal menghapus aset: " + error.message, { id: loadId });
-    }
+    await withToastAsync({
+      setProcessing: () => {},
+      loadingMsg: "Melenyapkan aset dari Vault...",
+      successMsg: "Aset berhasil dilenyapkan!",
+      successIcon: '💥',
+      fn: async () => {
+        await remove(ref(database, `Workspaces/${companyCode}/Data/Products/${id}`));
+      },
+    });
   };
 
   return {

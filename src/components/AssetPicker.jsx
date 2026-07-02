@@ -1,51 +1,22 @@
-import React, { useState } from 'react'; // 👈 PASTIKAN HURUF 'import' KECIL SEMUA
 import { Plus, CheckCircle } from 'phosphor-react';
+import InfiniteScrollGrid from './common/InfiniteScrollGrid';
+import LoadingSpinner from './common/LoadingSpinner';
+import { filterByNameOrSku } from '../utils/search';
 
 const AssetPicker = ({ logic }) => {
-  // 🚀 LIMITER AGAR BROWSER TIDAK NGEHANG (Lazy Loading)
-  const [visibleCount, setVisibleCount] = useState(15);
-
-  // 🛡️ Safety Guard
   if (!logic || !logic.barangList) {
-    return (
-      <div className="flex-1 flex items-center justify-center bg-zinc-950">
-        <div className="w-8 h-8 border-4 border-amber-500/20 border-t-amber-500 rounded-full animate-spin"></div>
-      </div>
-    );
+    return <LoadingSpinner color="amber" />;
   }
 
-  // 🚀 DETEKSI SCROLL JARI BAPAK
-  const handleScroll = (e) => {
-    const { scrollTop, clientHeight, scrollHeight } = e.target;
-    // Jika scroll hampir mentok bawah, tambah 10 barang lagi
-    if (scrollHeight - scrollTop <= clientHeight + 150) {
-      if (visibleCount < logic.barangList.length) {
-        setVisibleCount(prev => prev + 10); 
-      }
-    }
-  };
-
-  const searchTerm = (logic.searchPicker || "").toUpperCase();
-  const filtered = logic.barangList.filter(b => 
-    (b.nama || '').toUpperCase().includes(searchTerm) || 
-    (b.sku || '').toUpperCase().includes(searchTerm)
-  );
-
-  // 🔥 POTONG ARRAY BARANG SESUAI LIMIT! INI YANG BIKIN ANTI-HANG!
-  const displayedItems = filtered.slice(0, visibleCount);
-  
+  const filtered = filterByNameOrSku(logic.barangList, logic.searchPicker);
   const isPO = logic.transactionMode === 'PO';
 
   return (
-    <div 
-      className="flex-1 overflow-y-auto p-4 scrollbar-hide bg-zinc-900/10 pb-32 overscroll-contain"
-      onScroll={handleScroll} // 👈 Pasang sensornya di sini
-    >
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4">
-        {displayedItems.map((b) => {
+    <InfiniteScrollGrid items={filtered}>
+      {(displayedItems) =>
+        displayedItems.map((b) => {
           const isAdded = logic.cart.some(x => x.id === b.id);
           
-          // 🎨 DYNAMIC THEME (Blue for PO, Amber for Inbound)
           const bgAdded = isPO 
             ? 'bg-blue-600 border-blue-400 shadow-[0_15px_40px_rgba(37,99,235,0.3)]' 
             : 'bg-amber-500 border-amber-400 shadow-[0_15px_40px_rgba(245,158,11,0.3)]';
@@ -66,13 +37,11 @@ const AssetPicker = ({ logic }) => {
               className={`relative h-44 rounded-[2.5rem] border transition-all duration-500 cursor-pointer group active:scale-95 overflow-hidden
                 ${isAdded ? bgAdded : `bg-zinc-950 border-zinc-800 ${glowHover} shadow-xl shadow-black`}`}
             >
-               {/* 📌 DEKORASI NOMOR SKU */}
                <div className={`absolute top-4 left-4 text-[7px] font-black tracking-widest px-2.5 py-0.5 rounded-full z-10
                   ${isAdded ? 'bg-black/20 text-white' : 'bg-zinc-900 text-zinc-500 border border-zinc-800'}`}>
                   {b.sku}
                </div>
 
-               {/* 🌟 EFEK GLOW LATAR */}
                <div className={`absolute -bottom-10 -left-10 w-24 h-24 rounded-full blur-[40px] opacity-10 transition-all duration-500 group-hover:opacity-30 ${isAdded ? 'bg-black' : (isPO ? 'bg-blue-500' : 'bg-amber-500')}`}></div>
 
                <div className="p-5 flex flex-col justify-between h-full relative z-10">
@@ -90,7 +59,6 @@ const AssetPicker = ({ logic }) => {
                         </span>
                      </div>
 
-                     {/* TOMBOL PINTAR (TOGGLE) */}
                      <div className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all shadow-lg border-2
                         ${isAdded 
                            ? `bg-black ${txtColorAdded} border-black animate-in zoom-in-50` 
@@ -102,15 +70,14 @@ const AssetPicker = ({ logic }) => {
                   </div>
                </div>
 
-               {/* Efek Garis Menyala */}
                {isAdded && (
                   <div className={`absolute inset-0 rounded-[2.5rem] ring-4 animate-pulse ${isPO ? 'ring-blue-400/30' : 'ring-amber-400/30'}`}></div>
                )}
             </div>
           );
-        })}
-      </div>
-    </div>
+        })
+      }
+    </InfiniteScrollGrid>
   );
 };
 

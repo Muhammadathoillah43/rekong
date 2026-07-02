@@ -1,22 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { database } from '../firebaseConfig';
-import { ref, onValue, update } from 'firebase/database';
+import { ref, update } from 'firebase/database';
 import { toast } from 'react-hot-toast';
+import { useFirebaseList, useCompanyCode, workspacePath } from '../utils/firebase';
 
 export const usePricing = () => {
-  const [barangList, setBarangList] = useState([]);
   const [search, setSearch] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const companyCode = localStorage.getItem('company_code');
-
-  useEffect(() => {
-    if (!companyCode) return;
-    const unsub = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
-      if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
-      else setBarangList([]);
-    });
-    return () => unsub();
-  }, [companyCode]);
+  const companyCode = useCompanyCode();
+  const { data: barangList } = useFirebaseList(workspacePath('Products'));
 
   const updatePriceStrategy = async (productId, payload) => {
     setIsProcessing(true);
