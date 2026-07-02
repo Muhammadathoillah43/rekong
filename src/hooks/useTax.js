@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, onValue } from 'firebase/database';
+import { getTenantPath } from '../constants/paths';
 
 export const useTax = () => {
   const [taxData, setTaxData] = useState({ inputVAT: 0, outputVAT: 0 });
+  const companyCode = localStorage.getItem('company_code');
 
   useEffect(() => {
-    const procRef = ref(database, 'Procurement');
-    const transRef = ref(database, 'Transactions');
+    if (!companyCode) return;
+
+    const procRef = ref(database, getTenantPath('Data/History_Pengadaan'));
+    const transRef = ref(database, getTenantPath('Data/History_Transaksi'));
 
     const unSubProc = onValue(procRef, (snap) => {
       let totalInput = 0;
@@ -22,7 +26,7 @@ export const useTax = () => {
     });
 
     return () => { unSubProc(); unSubTrans(); };
-  }, []);
+  }, [companyCode]);
 
   return taxData;
 };

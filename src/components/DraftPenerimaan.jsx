@@ -4,7 +4,7 @@ import { database } from '../firebaseConfig';
 import { ref, set, serverTimestamp, onValue } from 'firebase/database';
 import { toast } from 'react-hot-toast'; 
 
-const DraftPenerimaan = ({ barangList, onClose }) => {
+const DraftPenerimaan = ({ barangList, onClose, userRole: propRole }) => {
   const [viewMode, setViewMode] = useState('DRAFTING');
   const [draftHistory, setDraftHistory] = useState([]);
   const [activeTab, setActiveTab] = useState('PICKER'); 
@@ -27,7 +27,7 @@ const DraftPenerimaan = ({ barangList, onClose }) => {
   const companyCode = localStorage.getItem('company_code');
   
   //  SENSOR KEAMANAN HPP
-  const userRole = localStorage.getItem('userRole') || 'OWNER';
+  const userRole = propRole || 'KASIR';
   const canViewHpp = ['OWNER', 'FINANCE', 'SUPER_ADMIN'].includes(userRole); 
 
   useEffect(() => {

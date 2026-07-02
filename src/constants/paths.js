@@ -42,7 +42,7 @@ export const setTenantId = (tenantId) => {
   PATH_CAPITAL = `${root}/Finance/Capital`;
   PATH_BALANCE_SHEET = `${root}/Finance/BalanceSheet`;
 
-  console.log(`🚀 GPS Obsidian Rerouted to: ${tenantId}`);
+  // tenant routing updated
 };
 
 // 🛡️ PENUNJUK JALAN DARURAT (Anti-Bocor)

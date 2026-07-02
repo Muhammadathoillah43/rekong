@@ -15,32 +15,41 @@ export const usePermission = (userRole, menuId) => {
       return;
     }
 
-    // 🚀 MONITORING IZIN REAL-TIME ( VIP + GLOBAL )
-    const unsub = onValue(ref(database), (snapshot) => {
-       if (!snapshot.exists()) return;
-       
-       const allData = snapshot.val();
-       const userData = allData.Users?.[user.uid];
-       const companySettings = allData[userData?.company_code || 'rekong-e0790']?.Company_Settings;
+    const unsubs = [];
 
-       // 1. CEK PRIORITAS: IZIN KHUSUS VIP (Override)
-       const vipPerms = userData?.custom_granular_permissions?.[menuId];
-       
-       // 2. CEK SECONDARY: IZIN DIVISI GLOBAL
-       const globalPerms = companySettings?.permissions?.[userRole]?.[menuId];
+    // 1. VIP per-user permissions
+    const vipRef = ref(database, `Users/${user.uid}/custom_granular_permissions/${menuId}`);
+    const unsubVip = onValue(vipRef, (vipSnap) => {
+      if (vipSnap.exists()) {
+        const finalArray = vipSnap.val();
+        if (Array.isArray(finalArray)) {
+          setPerms({
+            read: finalArray.includes('read'),
+            create: finalArray.includes('create'),
+            update: finalArray.includes('update'),
+            delete: finalArray.includes('delete'),
+          });
+          return;
+        }
+      }
 
-       // Gunakan VIP jika ada, jika tidak pakai Global, jika tidak ada semua maka READ-ONLY
-       const finalArray = vipPerms || globalPerms || ['read'];
-
-       setPerms({
-          read: finalArray.includes('read'),
-          create: finalArray.includes('create'),
-          update: finalArray.includes('update'),
-          delete: finalArray.includes('delete')
-       });
+      // 2. Global role permissions (only if no VIP override)
+      const globalRef = ref(database, getTenantPath(`Company_Settings/permissions/${userRole}/${menuId}`));
+      const unsubGlobal = onValue(globalRef, (globalSnap) => {
+        const finalArray = globalSnap.exists() ? globalSnap.val() : ['read'];
+        const arr = Array.isArray(finalArray) ? finalArray : ['read'];
+        setPerms({
+          read: arr.includes('read'),
+          create: arr.includes('create'),
+          update: arr.includes('update'),
+          delete: arr.includes('delete'),
+        });
+      });
+      unsubs.push(unsubGlobal);
     });
+    unsubs.push(unsubVip);
 
-    return () => unsub();
+    return () => unsubs.forEach((fn) => fn());
   }, [userRole, menuId]);
 
   return perms;

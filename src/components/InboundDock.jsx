@@ -3,7 +3,7 @@ import { database } from '../firebaseConfig';
 import { ref, update, push, serverTimestamp, increment } from 'firebase/database';
 import { toast } from 'react-hot-toast'; 
 
-const InboundDock = ({ barangList, onClose }) => {
+const InboundDock = ({ barangList, onClose, userRole: propRole }) => {
   const [inboundBasket, setInboundBasket] = useState([]);
   const [inboundSearch, setInboundSearch] = useState('');
   const [basketSearch, setBasketSearch] = useState('');
@@ -13,7 +13,7 @@ const InboundDock = ({ barangList, onClose }) => {
   const [targetLocation, setTargetLocation] = useState('GUDANG'); 
 
   const companyCode = localStorage.getItem('company_code');
-  const userRole = localStorage.getItem('userRole') || 'OWNER';
+  const userRole = propRole || 'KASIR';
   const canViewHpp = ['OWNER', 'FINANCE', 'SUPER_ADMIN'].includes(userRole); 
 
   useEffect(() => {

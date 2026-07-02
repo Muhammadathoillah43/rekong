@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, update, push, serverTimestamp, onValue, increment } from 'firebase/database';
+import { getTenantPath } from '../constants/paths';
 
 export const useB2B = () => {
   const [viewMode, setViewMode] = useState('DRAFTING'); // DRAFTING atau HISTORY
@@ -22,21 +23,23 @@ export const useB2B = () => {
   const [showInvoice, setShowInvoice] = useState(false);
   const [invoiceData, setInvoiceData] = useState(null);
 
+  const companyCode = localStorage.getItem('company_code');
+
   useEffect(() => {
-    // Ambil data barang yang ada stok di GUDANG
-    const unsubBarang = onValue(ref(database, 'MasterData_Barang'), (s) => {
+    if (!companyCode) return;
+    const unsubBarang = onValue(ref(database, getTenantPath('Data/Products')), (s) => {
       if (s.exists()) {
         const items = Object.keys(s.val()).map(key => ({ id: key, ...s.val()[key] })).filter(b => b.stokGudang > 0);
         setBarangList(items);
       } else { setBarangList([]); }
     });
-    const unsubHistory = onValue(ref(database, 'History_B2B'), (s) => {
+    const unsubHistory = onValue(ref(database, getTenantPath('Data/History_B2B')), (s) => {
       if (s.exists()) {
         setHistoryData(Object.values(s.val()).sort((a, b) => b.waktu - a.waktu));
       } else { setHistoryData([]); }
     });
     return () => { unsubBarang(); unsubHistory(); };
-  }, []);
+  }, [companyCode]);
 
   const addToCart = (item) => {
     const existing = cart.find(x => x.id === item.id);
@@ -80,16 +83,17 @@ export const useB2B = () => {
         metode: paymentMethod, jatuhTempo: paymentMethod === 'TERMIN' ? jatuhTempo : null,
         keterangan, waktu: tgl, status: paymentMethod === 'TERMIN' ? 'PIUTANG_BELUM_LUNAS' : 'LUNAS'
       };
-      updates[`History_B2B/${invId}`] = transData;
+      updates[getTenantPath(`Data/History_B2B/${invId}`)] = transData;
 
       // 2. Potong Stok Gudang (Bukan Etalase)
       cart.forEach(item => {
-        updates[`MasterData_Barang/${item.id}/stokGudang`] = increment(-item.qty);
+        updates[getTenantPath(`Data/Products/${item.id}/stokGudang`)] = increment(-item.qty);
       });
 
       // 3. Catat di Finance Ledger
-      const finKey = push(ref(database, 'Finance_Ledger')).key;
-      updates[`Finance_Ledger/${finKey}`] = {
+      const finLedgerPath = getTenantPath('Data/Finance_Ledger');
+      const finKey = push(ref(database, finLedgerPath)).key;
+      updates[`${finLedgerPath}/${finKey}`] = {
         transaksiId: invId, kategori: 'PENJUALAN_B2B', 
         nominal: grandTotal,
         tipe: paymentMethod === 'TERMIN' ? 'PIUTANG' : 'UANG_MASUK', 
