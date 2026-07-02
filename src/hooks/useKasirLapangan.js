@@ -22,12 +22,16 @@ export const useKasirLapangan = (userData) => {
     const unsubMaster = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
       if (s.exists()) setMasterBarang(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
       else setMasterBarang([]);
+    }, (error) => {
+      toast.error("Gagal memuat data produk: " + error.message);
     });
 
     // 🚀 2. Tarik Data Tas Sales (Stok khusus di Mobil user ini)
     const unsubTas = onValue(ref(database, `Workspaces/${companyCode}/Data/Tas_Sales/${userData.uid}`), (s) => {
       if (s.exists()) setTasSales(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
       else setTasSales([]);
+    }, (error) => {
+      toast.error("Gagal memuat data tas sales: " + error.message);
     });
 
     // 🚀 3. Tarik Data Pelanggan CRM
@@ -41,6 +45,8 @@ export const useKasirLapangan = (userData) => {
        } else {
            setCustomers([defUmum]);
        }
+    }, (error) => {
+      toast.error("Gagal memuat data pelanggan: " + error.message);
     });
 
     return () => { unsubMaster(); unsubTas(); unsubPelanggan(); };

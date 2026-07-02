@@ -15,32 +15,46 @@ export const usePermission = (userRole, menuId) => {
       return;
     }
 
-    // 🚀 MONITORING IZIN REAL-TIME ( VIP + GLOBAL )
-    const unsub = onValue(ref(database), (snapshot) => {
-       if (!snapshot.exists()) return;
-       
-       const allData = snapshot.val();
-       const userData = allData.Users?.[user.uid];
-       const companySettings = allData[userData?.company_code || 'rekong-e0790']?.Company_Settings;
+    const companyCode = localStorage.getItem('company_code');
+    if (!companyCode) {
+      setPerms({ read: true, create: false, update: false, delete: false });
+      return;
+    }
 
-       // 1. CEK PRIORITAS: IZIN KHUSUS VIP (Override)
+    const unsubUser = onValue(ref(database, `Users/${user.uid}`), (userSnap) => {
+       const userData = userSnap.exists() ? userSnap.val() : null;
        const vipPerms = userData?.custom_granular_permissions?.[menuId];
-       
-       // 2. CEK SECONDARY: IZIN DIVISI GLOBAL
-       const globalPerms = companySettings?.permissions?.[userRole]?.[menuId];
 
-       // Gunakan VIP jika ada, jika tidak pakai Global, jika tidak ada semua maka READ-ONLY
-       const finalArray = vipPerms || globalPerms || ['read'];
+       if (vipPerms) {
+         setPerms({
+            read: vipPerms.includes('read'),
+            create: vipPerms.includes('create'),
+            update: vipPerms.includes('update'),
+            delete: vipPerms.includes('delete')
+         });
+         return;
+       }
 
-       setPerms({
-          read: finalArray.includes('read'),
-          create: finalArray.includes('create'),
-          update: finalArray.includes('update'),
-          delete: finalArray.includes('delete')
+       const settingsRef = ref(database, getTenantPath('Company_Settings/permissions'));
+       onValue(settingsRef, (settingsSnap) => {
+         const globalPerms = settingsSnap.exists() ? settingsSnap.val()?.[userRole]?.[menuId] : null;
+         const finalArray = globalPerms || ['read'];
+         setPerms({
+            read: finalArray.includes('read'),
+            create: finalArray.includes('create'),
+            update: finalArray.includes('update'),
+            delete: finalArray.includes('delete')
+         });
+       }, (error) => {
+         console.error("Gagal memuat izin global:", error.message);
+         setPerms({ read: true, create: false, update: false, delete: false });
        });
+    }, (error) => {
+       console.error("Gagal memuat izin user:", error.message);
+       setPerms({ read: true, create: false, update: false, delete: false });
     });
 
-    return () => unsub();
+    return () => unsubUser();
   }, [userRole, menuId]);
 
   return perms;

@@ -22,7 +22,6 @@ export const useSettings = () => {
   useEffect(() => {
     const unsub = onValue(ref(database, getTenantPath('Company_Settings')), (s) => {
       if (s.exists()) {
-        // Gabungkan data dari server dengan struktur default agar tidak ada yang undefined
         const data = s.val();
         setSettings(prev => ({
           ...prev,
@@ -31,6 +30,9 @@ export const useSettings = () => {
         }));
       }
       setLoading(false);
+    }, (error) => {
+      alert("Gagal memuat pengaturan: " + error.message);
+      setLoading(false);
     });
     return () => unsub();
   }, []);
@@ -38,8 +40,8 @@ export const useSettings = () => {
   const saveSettings = async (newData) => {
     try {
       await update(ref(database, getTenantPath('Company_Settings')), newData);
-      alert("✅ OTORISASI BERHASIL! Konsep Invoice Anda telah diperbarui.");
-    } catch (e) { alert(error.message); }
+      alert("OTORISASI BERHASIL! Konsep Invoice Anda telah diperbarui.");
+    } catch (e) { alert("Gagal menyimpan: " + e.message); }
   };
 
   return { settings, setSettings, saveSettings, loading };

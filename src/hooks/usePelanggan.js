@@ -25,15 +25,19 @@ export const usePelanggan = () => {
         const data = snapshot.val();
         const list = Object.keys(data)
           .map(key => ({ id: key, ...data[key] }))
-          .filter(c => c.id !== 'UMUM'); // Sembunyikan 'UMUM' agar list eksklusif
+          .filter(c => c.id !== 'UMUM');
         setCustomers(list);
       } else setCustomers([]);
+    }, (error) => {
+      toast.error("Gagal memuat data pelanggan: " + error.message);
     });
 
     // 🚀 JALUR V8: DATABASE PRODUK (Untuk Suntik Diskon VIP)
     const catRef = ref(database, `Workspaces/${companyCode}/Data/Products`);
     const unsubCat = onValue(catRef, (snapshot) => {
        if (snapshot.exists()) setCatalog(Object.keys(snapshot.val()).map(k => ({ id: k, ...snapshot.val()[k] })));
+    }, (error) => {
+      toast.error("Gagal memuat katalog produk: " + error.message);
     });
 
     return () => { unsubCust(); unsubCat(); };

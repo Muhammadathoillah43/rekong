@@ -9,6 +9,8 @@ export const useOpex = () => {
     return onValue(opexRef, (snapshot) => {
       const data = snapshot.val() || {};
       setRequests(Object.keys(data).map(k => ({ id: k, ...data[k] })).reverse());
+    }, (error) => {
+      alert("Gagal memuat data operasional: " + error.message);
     });
   }, []);
   const submitRequest = async (nominal, keperluan, kategori) => {

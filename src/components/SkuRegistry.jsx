@@ -61,15 +61,18 @@ const SkuRegistry = ({ metadata, onClose }) => {
     }
   };
 
-  const addMetadata = (type) => {
+  const addMetadata = async (type) => {
     const val = prompt(`Input ${type} Baru:`);
     if (val && companyCode) {
       const upperVal = val.toUpperCase();
-      // 🚀 JALUR METADATA MULTI-TENANT V8
-      set(ref(database, `Workspaces/${companyCode}/Data/Master_Metadata/${type}/${upperVal}`), upperVal);
-      setFormData(prev => ({ ...prev, [type.toLowerCase()]: upperVal }));
-      setActivePicker(null);
-      toast.success(`${upperVal} ditambahkan ke ${type}`);
+      try {
+        await set(ref(database, `Workspaces/${companyCode}/Data/Master_Metadata/${type}/${upperVal}`), upperVal);
+        setFormData(prev => ({ ...prev, [type.toLowerCase()]: upperVal }));
+        setActivePicker(null);
+        toast.success(`${upperVal} ditambahkan ke ${type}`);
+      } catch (error) {
+        toast.error("Gagal menambahkan metadata: " + error.message);
+      }
     }
   };
 

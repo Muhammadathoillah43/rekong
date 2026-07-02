@@ -14,7 +14,12 @@ export const useCapital = () => {
         setCapitalHistory(list.reverse());
         const total = list.reduce((sum, item) => sum + (Number(item.nominal) || 0), 0);
         setTotalCapital(total);
+      } else {
+        setCapitalHistory([]);
+        setTotalCapital(0);
       }
+    }, (error) => {
+      alert("Gagal memuat data modal: " + error.message);
     });
   }, []);
   const injectCapital = async (amount, source) => {

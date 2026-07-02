@@ -45,6 +45,9 @@ export const useGudang = () => {
         setItems([]);
       }
       setLoading(false);
+    }, (error) => {
+      toast.error("Gagal memuat data gudang: " + error.message);
+      setLoading(false);
     });
 
     // 📡 Menarik Data Metadata (Kategori, Merek, dll)
@@ -53,6 +56,8 @@ export const useGudang = () => {
       if (snapshot.exists()) {
         setMetadata(snapshot.val());
       }
+    }, (error) => {
+      toast.error("Gagal memuat metadata: " + error.message);
     });
 
     return () => { unsubBarang(); unsubMeta(); };

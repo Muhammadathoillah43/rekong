@@ -32,11 +32,15 @@ export const useTransfer = () => {
     const unsubBarang = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
       if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
       else setBarangList([]);
+    }, (error) => {
+      toast.error("Gagal memuat data produk: " + error.message);
     });
 
     const unsubHistory = onValue(ref(database, `Workspaces/${companyCode}/Data/History_Transfer`), (s) => {
       if (s.exists()) setHistoryData(Object.values(s.val()).sort((a, b) => b.waktu - a.waktu));
       else setHistoryData([]);
+    }, (error) => {
+      toast.error("Gagal memuat riwayat transfer: " + error.message);
     });
 
     return () => { unsubBarang(); unsubHistory(); };

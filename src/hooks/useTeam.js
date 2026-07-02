@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { auth, database } from '../firebaseConfig'; 
-import { createUserWithEmailAndPassword, sendEmailVerification, signOut } from 'firebase/auth'; 
+import { database, secondaryAuth } from '../firebaseConfig'; 
+import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth'; 
 import { ref, onValue, update, serverTimestamp } from 'firebase/database';
 import { getTenantPath } from '../constants/paths';
 
@@ -20,6 +20,9 @@ export const useTeam = (user) => {
       if (s.exists()) setMembers(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
       else setMembers([]);
       setLoading(false);
+    }, (error) => {
+      alert("Gagal memuat data tim: " + error.message);
+      setLoading(false);
     });
     return () => unsub();
   }, []);
@@ -35,8 +38,8 @@ export const useTeam = (user) => {
 
     setIsProcessing(true);
     try {
-      // 1. BUAT AKUN DI FIREBASE AUTH
-      const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, formData.password);
+      // 1. BUAT AKUN DI FIREBASE AUTH (via secondary app agar owner tidak ter-logout)
+      const userCredential = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, formData.password);
       const newUserId = userCredential.user.uid;
 
       // 2. KIRIM EMAIL VERIFIKASI KE GMAIL KARYAWAN
@@ -58,13 +61,10 @@ export const useTeam = (user) => {
 
       await update(ref(database), updates);
       
-      alert(`✅ BERHASIL!\nSistem telah mengirimkan Link Verifikasi ke ${cleanEmail}.\n\nKaryawan WAJIB mengklik link tersebut sebelum bisa login. Demi keamanan, Anda (Owner) akan di-logout sekarang. Silakan login kembali.`);
+      alert(`BERHASIL!\nSistem telah mengirimkan Link Verifikasi ke ${cleanEmail}.\nKaryawan WAJIB mengklik link tersebut sebelum bisa login.`);
       
       setFormData({ email: '', password: '', fullName: '', role: 'KASIR', status: 'AKTIF' });
       setIsSheetOpen(false);
-
-      // 4. KELUARKAN AKUN KARYAWAN DARI HP OWNER (Firebase Default Behavior)
-      await signOut(auth);
 
     } catch (e) {
       if (e.code === 'auth/email-already-in-use') alert("❌ Email ini sudah terdaftar!");
@@ -80,7 +80,7 @@ export const useTeam = (user) => {
       updates[getTenantPath(`Team_Members/${memberId}/status`)] = newStatus;
       updates[`Users/${memberId}/status`] = newStatus;
       await update(ref(database), updates);
-    } catch (e) { alert("Gagal mengubah status!"); }
+    } catch (e) { alert("Gagal mengubah status: " + e.message); }
   };
 
   

@@ -14,6 +14,8 @@ export const usePricing = () => {
     const unsub = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
       if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
       else setBarangList([]);
+    }, (error) => {
+      toast.error("Gagal memuat data produk: " + error.message);
     });
     return () => unsub();
   }, [companyCode]);

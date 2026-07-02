@@ -30,6 +30,9 @@ export const useLedger = () => {
         setRecords(list);
       } else setRecords([]);
       setLoading(false);
+    }, (error) => {
+      toast.error("Gagal memuat data ledger: " + error.message);
+      setLoading(false);
     });
 
     return () => unsub();
