@@ -1,15 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { database } from '../firebaseConfig';
-import { ref, onValue, update, push, serverTimestamp, increment } from 'firebase/database';
-import { toast } from 'react-hot-toast'; // 👈 1. Tambahkan Toast Sultan
+import { ref, update, push, serverTimestamp, increment } from 'firebase/database';
+import { toast } from 'react-hot-toast';
+import { useFirebaseList, useCompanyCode, workspacePath } from '../utils/firebase';
+import { getUomMultiplier } from '../utils/uom';
+import { withToastAsync } from '../utils/toast';
 
 export const useTransfer = () => {
   const [viewMode, setViewMode] = useState('DRAFTING'); 
   const [activeTab, setActiveTab] = useState('PICKER'); 
-  const [transferMode, setTransferMode] = useState('ETALASE'); // ETALASE (Pecah Barang) atau CABANG (Surat Jalan)
+  const [transferMode, setTransferMode] = useState('ETALASE');
   
-  const [barangList, setBarangList] = useState([]);
-  const [historyData, setHistoryData] = useState([]);
   const [searchPicker, setSearchPicker] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   
@@ -22,35 +23,19 @@ export const useTransfer = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState(null);
 
-  // 🚀 2. RADAR IDENTITAS PERUSAHAAN
-  const companyCode = localStorage.getItem('company_code');
-
-  useEffect(() => {
-    if (!companyCode) return;
-
-    // 🚀 3. SINKRONISASI KE BRANKAS BARU (MULTI-TENANT V8)
-    const unsubBarang = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
-      if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
-      else setBarangList([]);
-    });
-
-    const unsubHistory = onValue(ref(database, `Workspaces/${companyCode}/Data/History_Transfer`), (s) => {
-      if (s.exists()) setHistoryData(Object.values(s.val()).sort((a, b) => b.waktu - a.waktu));
-      else setHistoryData([]);
-    });
-
-    return () => { unsubBarang(); unsubHistory(); };
-  }, [companyCode]);
+  const companyCode = useCompanyCode();
+  const { data: barangList } = useFirebaseList(workspacePath('Products'));
+  const { data: historyData } = useFirebaseList(
+    workspacePath('History_Transfer'),
+    { transform: (list) => list.sort((a, b) => b.waktu - a.waktu) }
+  );
 
   const addToCart = (item) => {
     if (cart.find(x => x.id === item.id)) {
       return toast.error("Aset sudah ada di keranjang transfer!");
     }
     
-    // Cari total konversi dari Satuan Besar ke Pcs (Kecil)
-    let pengali = 1;
-    if (item.tipeUom === '3_LEVEL') pengali = (Number(item.konversiBesarTengah)||1) * (Number(item.konversiTengahKecil)||1);
-    else pengali = Number(item.konversiBesarKecil || item.konversi) || 1;
+    const pengali = getUomMultiplier(item);
 
     setCart([...cart, { 
        ...item, 
@@ -67,70 +52,63 @@ export const useTransfer = () => {
     if (transferMode === 'CABANG' && !tujuanCabang) return toast.error("Tujuan Cabang wajib diisi!");
     if (!companyCode) return toast.error("Sesi tidak valid! Silakan Relogin.");
     
-    setIsProcessing(true);
-    const loadId = toast.loading(`Memproses ${transferMode === 'ETALASE' ? 'Pecah Barang' : 'Surat Jalan'}...`);
+    await withToastAsync({
+      setProcessing: setIsProcessing,
+      loadingMsg: `Memproses ${transferMode === 'ETALASE' ? 'Pecah Barang' : 'Surat Jalan'}...`,
+      successMsg: `PROSES ${transferMode === 'ETALASE' ? 'PECAH BARANG' : 'SURAT JALAN'} BERHASIL!`,
+      successIcon: '🚛',
+      fn: async () => {
+        const tgl = serverTimestamp();
+        const updates = {};
+        const generatedId = transferMode === 'ETALASE' ? `MUTASI-${Date.now()}` : `SJ-${Date.now()}`;
+        
+        const payloadData = {
+           notaId: generatedId, 
+           tipe: transferMode, 
+           tujuan: transferMode === 'ETALASE' ? 'ETALASE TOKO' : tujuanCabang.toUpperCase(),
+           kurir: namaKurir.toUpperCase() || '-',
+           platNomor: platNomor.toUpperCase() || '-',
+           items: cart, 
+           waktu: tgl, 
+           status: 'COMPLETED'
+        };
 
-    try {
-      const tgl = serverTimestamp();
-      const updates = {};
-      const generatedId = transferMode === 'ETALASE' ? `MUTASI-${Date.now()}` : `SJ-${Date.now()}`;
-      
-      const payloadData = {
-         notaId: generatedId, 
-         tipe: transferMode, 
-         tujuan: transferMode === 'ETALASE' ? 'ETALASE TOKO' : tujuanCabang.toUpperCase(),
-         kurir: namaKurir.toUpperCase() || '-',
-         platNomor: platNomor.toUpperCase() || '-',
-         items: cart, 
-         waktu: tgl, 
-         status: 'COMPLETED'
-      };
+        cart.forEach(c => {
+           const qtyBesar = Number(c.qtyTransferBesar) || 0;
+           const qtyPcs = qtyBesar * c.multiplier;
 
-      cart.forEach(c => {
-         const qtyBesar = Number(c.qtyTransferBesar) || 0;
-         const qtyPcs = qtyBesar * c.multiplier; // Konversi ke PCS
+           updates[`Workspaces/${companyCode}/Data/Products/${c.id}/stokGudang`] = increment(-qtyPcs);
 
-         // 🚀 4. KURANGI STOK GUDANG PUSAT
-         updates[`Workspaces/${companyCode}/Data/Products/${c.id}/stokGudang`] = increment(-qtyPcs);
+           if (transferMode === 'ETALASE') {
+              updates[`Workspaces/${companyCode}/Data/Products/${c.id}/stokToko`] = increment(qtyPcs);
+              updates[`Workspaces/${companyCode}/Data/Products/${c.id}/hargaJual`] = Number(c.hargaJualEceranInput);
+           }
 
-         if (transferMode === 'ETALASE') {
-            // 🚀 5. TAMBAH STOK ETALASE & UPDATE HARGA ECERAN BARU
-            updates[`Workspaces/${companyCode}/Data/Products/${c.id}/stokToko`] = increment(qtyPcs);
-            updates[`Workspaces/${companyCode}/Data/Products/${c.id}/hargaJual`] = Number(c.hargaJualEceranInput);
-         }
+           const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
+           updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = { 
+              transaksiId: generatedId, 
+              barangId: c.id, 
+              sku: c.sku, 
+              nama: c.nama, 
+              tipe: transferMode === 'ETALASE' ? 'MUTASI_ETALASE' : 'TRANSFER_CABANG', 
+              qtyKeluar: qtyPcs, 
+              tanggal: tgl 
+           };
+        });
 
-         // 🚀 6. CATAT KE BUKU BESAR (STOCK LEDGER)
-         const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
-         updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = { 
-            transaksiId: generatedId, 
-            barangId: c.id, 
-            sku: c.sku, 
-            nama: c.nama, 
-            tipe: transferMode === 'ETALASE' ? 'MUTASI_ETALASE' : 'TRANSFER_CABANG', 
-            qtyKeluar: qtyPcs, 
-            tanggal: tgl 
-         };
-      });
+        updates[`Workspaces/${companyCode}/Data/History_Transfer/${generatedId}`] = payloadData;
+        
+        await update(ref(database), updates);
 
-      // Catat di History Transfer
-      updates[`Workspaces/${companyCode}/Data/History_Transfer/${generatedId}`] = payloadData;
-      
-      await update(ref(database), updates);
+        if (action === 'print') {
+           setPreviewData({ ...payloadData, waktu: new Date().toISOString() });
+           setShowPreview(true);
+        }
 
-      toast.success(`PROSES ${transferMode === 'ETALASE' ? 'PECAH BARANG' : 'SURAT JALAN'} BERHASIL!`, { id: loadId, icon: '🚛' });
-
-      if (action === 'print') {
-         setPreviewData({ ...payloadData, waktu: new Date().toISOString() });
-         setShowPreview(true);
-      }
-
-      setCart([]); setTujuanCabang(''); setNamaKurir(''); setPlatNomor('');
-      setActiveTab('PICKER');
-    } catch (e) { 
-      toast.error("System Error: " + e.message, { id: loadId }); 
-    } finally { 
-      setIsProcessing(false); 
-    }
+        setCart([]); setTujuanCabang(''); setNamaKurir(''); setPlatNomor('');
+        setActiveTab('PICKER');
+      },
+    });
   };
 
   return {

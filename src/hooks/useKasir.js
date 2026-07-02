@@ -1,41 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { database } from '../firebaseConfig';
-import { ref, update, serverTimestamp, onValue, increment } from 'firebase/database';
+import { ref, update, serverTimestamp, increment } from 'firebase/database';
 import { toast } from 'react-hot-toast';
+import { useFirebaseList, useCompanyCode, workspacePath } from '../utils/firebase';
+import { getUomMultiplier } from '../utils/uom';
+import { withToastAsync } from '../utils/toast';
 
 export const useKasir = () => {
-  const [barangList, setBarangList] = useState([]);
   const [activeTab, setActiveTab] = useState('CATALOG'); 
   const [cart, setCart] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [searchCatalog, setSearchCatalog] = useState('');
   const [amountPaid, setAmountPaid] = useState('');
 
-  const companyCode = localStorage.getItem('company_code');
+  const companyCode = useCompanyCode();
+  const { data: barangList } = useFirebaseList(workspacePath('Products'));
   const totalItemQty = cart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-
-  useEffect(() => {
-    if (!companyCode) return;
-    const unsub = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
-      if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
-      else setBarangList([]);
-    });
-    return () => unsub();
-  }, [companyCode]);
-
-  const getMultiplier = (item, uom) => {
-    if (uom === item.satuanBesar) {
-        if (item.tipeUom === '3_LEVEL') return (Number(item.konversiBesarTengah) || 1) * (Number(item.konversiTengahKecil) || 1);
-        return Number(item.konversiBesarKecil || item.konversi) || 1;
-    }
-    if (uom === item.satuanTengah) return Number(item.konversiTengahKecil) || 1;
-    return 1;
-  };
 
   const addToCart = (item, selectedUom) => {
     const customId = `${item.id}_${selectedUom}`;
     const existing = cart.find(x => x.customId === customId);
-    const multiplier = getMultiplier(item, selectedUom);
+    const multiplier = getUomMultiplier(item, selectedUom);
     
     const isRetail = multiplier === 1; 
     const source = isRetail ? 'ETALASE' : 'GUDANG';
@@ -80,22 +65,24 @@ export const useKasir = () => {
   const handleCheckout = async () => {
     if (cart.length === 0) return;
     const totals = calculateTotals();
-    setIsProcessing(true);
-    const loadId = toast.loading("Sinkronisasi Stok...");
-    try {
-      const transId = `INV-${Date.now()}`;
-      const updates = {};
-      totals.calculatedCart.forEach(item => {
-        const totalPcs = item.qty * item.multiplierPcs;
-        const field = item.stockSource === 'GUDANG' ? 'stokGudang' : 'stokToko';
-        updates[`Workspaces/${companyCode}/Data/Products/${item.id}/${field}`] = increment(-totalPcs);
-      });
-      updates[`Workspaces/${companyCode}/Data/History_Transaksi/${transId}`] = { transId, items: totals.calculatedCart, totals, waktu: serverTimestamp() };
-      await update(ref(database), updates);
-      toast.success("TRANSAKSI BERHASIL!", { id: loadId });
-      setCart([]); setActiveTab('CATALOG'); setAmountPaid('');
-    } catch (e) { toast.error(e.message, { id: loadId }); }
-    finally { setIsProcessing(false); }
+
+    await withToastAsync({
+      setProcessing: setIsProcessing,
+      loadingMsg: "Sinkronisasi Stok...",
+      successMsg: "TRANSAKSI BERHASIL!",
+      fn: async () => {
+        const transId = `INV-${Date.now()}`;
+        const updates = {};
+        totals.calculatedCart.forEach(item => {
+          const totalPcs = item.qty * item.multiplierPcs;
+          const field = item.stockSource === 'GUDANG' ? 'stokGudang' : 'stokToko';
+          updates[`Workspaces/${companyCode}/Data/Products/${item.id}/${field}`] = increment(-totalPcs);
+        });
+        updates[`Workspaces/${companyCode}/Data/History_Transaksi/${transId}`] = { transId, items: totals.calculatedCart, totals, waktu: serverTimestamp() };
+        await update(ref(database), updates);
+        setCart([]); setActiveTab('CATALOG'); setAmountPaid('');
+      },
+    });
   };
 
   return { barangList, cart, setCart, addToCart, updateQty, calculateTotals, handleCheckout, activeTab, setActiveTab, searchCatalog, setSearchCatalog, amountPaid, setAmountPaid, totalItemQty, isProcessing };

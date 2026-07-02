@@ -1,11 +1,10 @@
 import React from 'react';
 import { MagnifyingGlass, ShoppingBag } from 'phosphor-react';
+import { filterByNameOrSku } from '../utils/search';
+import { formatNumber } from '../utils/format';
 
 const KasirCatalog = ({ logic, cartIconRef, onFly }) => {
-  const filteredItems = (logic.barangList || []).filter(b => 
-    (b.nama||'').toUpperCase().includes((logic.searchCatalog||'').toUpperCase()) || 
-    (b.sku||'').includes((logic.searchCatalog||'').toUpperCase())
-  );
+  const filteredItems = filterByNameOrSku(logic.barangList || [], logic.searchCatalog);
 
   return (
     <div className="w-full flex flex-col">
@@ -45,7 +44,7 @@ const KasirCatalog = ({ logic, cartIconRef, onFly }) => {
                       <span className="text-[6px] text-zinc-600 uppercase font-bold">Via Rak</span>
                    </div>
                    <span className="text-[10px] font-black text-amber-500">
-                      Rp {(Number(b.hargaJual) || 0).toLocaleString('id-ID')}
+                      Rp {formatNumber(b.hargaJual)}
                    </span>
                 </button>
 
@@ -57,7 +56,7 @@ const KasirCatalog = ({ logic, cartIconRef, onFly }) => {
                         <span className="text-[6px] text-blue-500/50 uppercase font-bold">Via Gudang</span>
                      </div>
                      <span className="text-[10px] font-black text-blue-400">
-                        Rp {(Number(b.hargaJualGrosirStandar) || 0).toLocaleString('id-ID')}
+                        Rp {formatNumber(b.hargaJualGrosirStandar)}
                      </span>
                   </button>
                 )}

@@ -1,15 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { database } from '../firebaseConfig';
-import { ref, onValue, update, push, serverTimestamp, increment } from 'firebase/database';
+import { ref, update, push, serverTimestamp, increment } from 'firebase/database';
 import { toast } from 'react-hot-toast';
+import { useFirebaseList, useCompanyCode, workspacePath } from '../utils/firebase';
+import { getUomMultiplier } from '../utils/uom';
+import { withToastAsync } from '../utils/toast';
 
 export const usePengadaan = () => {
   const [viewMode, setViewMode] = useState('DRAFTING');
   const [activeTab, setActiveTab] = useState('PICKER');
   const [transactionMode, setTransactionMode] = useState('INBOUND');
   
-  const [barangList, setBarangList] = useState([]);
-  const [historyData, setHistoryData] = useState([]);
   const [searchPicker, setSearchPicker] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   
@@ -27,37 +28,23 @@ export const usePengadaan = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState(null);
 
-  const companyCode = localStorage.getItem('company_code');
-
-  useEffect(() => {
-    if (!companyCode) return;
-    const unsubBarang = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
-      if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
-      else setBarangList([]);
-    });
-    const unsubHistory = onValue(ref(database, `Workspaces/${companyCode}/Data/History_Pengadaan`), (s) => {
-      if (s.exists()) setHistoryData(Object.values(s.val()).sort((a, b) => b.waktu - a.waktu));
-      else setHistoryData([]);
-    });
-    return () => { unsubBarang(); unsubHistory(); };
-  }, [companyCode]);
+  const companyCode = useCompanyCode();
+  const { data: barangList } = useFirebaseList(workspacePath('Products'));
+  const { data: historyData } = useFirebaseList(
+    workspacePath('History_Pengadaan'),
+    { transform: (list) => list.sort((a, b) => b.waktu - a.waktu) }
+  );
 
   const addToCart = (item) => {
     if (cart.find(x => x.id === item.id)) return toast.error("Aset sudah di keranjang!");
 
-    //  HITUNG MULTIPLIER (Isi per Dus)
-    let multiplier = 1;
-    if (item.tipeUom === '3_LEVEL') {
-      multiplier = (Number(item.konversiBesarTengah) || 1) * (Number(item.konversiTengahKecil) || 1);
-    } else {
-      multiplier = Number(item.konversiBesarKecil || item.konversi) || 1;
-    }
+    const multiplier = getUomMultiplier(item);
 
     setCart([...cart, { 
        ...item, 
        qtyInput: '', 
-       multiplier: multiplier, //  Simpan multiplier di item keranjang
-       hargaBeliKotorInput: item.lastHpp ? (item.lastHpp * multiplier) : '', // Default harga per Dus
+       multiplier,
+       hargaBeliKotorInput: item.lastHpp ? (item.lastHpp * multiplier) : '',
        totalTagihanInput: 0, 
        hargaJualGrosirInput: item.hargaJualGrosir || '', 
        diskonPersen: '' 
@@ -72,7 +59,6 @@ export const usePengadaan = () => {
       const d = Number(item.diskonPersen) || 0;
       const hKotor = Number(item.hargaBeliKotorInput) || 0;
       
-      // Harga Dus Net = Harga Dus Kotor - Diskon
       const hargaDusNet = hKotor - (hKotor * (d / 100));
       totalGross += hargaDusNet * q;
     });
@@ -88,77 +74,72 @@ export const usePengadaan = () => {
   const handleAuthorize = async (action) => {
     if (cart.length === 0 || !supplierName) return toast.error("Data belum lengkap!");
     const totals = calculateTotals();
-    setIsProcessing(true);
-    const loadId = toast.loading("Mengesahkan Supply...");
 
-    try {
-      const tgl = serverTimestamp();
-      const updates = {};
-      const generatedId = transactionMode === 'INBOUND' ? `RCV-${Date.now()}` : `PO-${Date.now()}`;
-      
-      const processedCart = cart.map(c => {
-         const q = Number(c.qtyInput) || 0;
-         const d = Number(c.diskonPersen) || 0;
-         const hKotor = Number(c.hargaBeliKotorInput) || 0;
-         
-         const hargaDusNet = hKotor - (hKotor * (d / 100));
-         const hppPerPcs = hargaDusNet / c.multiplier; //  HPP WAJIB PER PCS
+    await withToastAsync({
+      setProcessing: setIsProcessing,
+      loadingMsg: "Mengesahkan Supply...",
+      successMsg: "SUPPLY BERHASIL MASUK VAULT!",
+      fn: async () => {
+        const tgl = serverTimestamp();
+        const updates = {};
+        const generatedId = transactionMode === 'INBOUND' ? `RCV-${Date.now()}` : `PO-${Date.now()}`;
+        
+        const processedCart = cart.map(c => {
+           const q = Number(c.qtyInput) || 0;
+           const d = Number(c.diskonPersen) || 0;
+           const hKotor = Number(c.hargaBeliKotorInput) || 0;
+           
+           const hargaDusNet = hKotor - (hKotor * (d / 100));
+           const hppPerPcs = hargaDusNet / c.multiplier;
 
-         if (transactionMode === 'INBOUND') {
-            const totalPcsBaru = q * c.multiplier; //  KONVERSI DUS KE PCS
+           if (transactionMode === 'INBOUND') {
+              const totalPcsBaru = q * c.multiplier;
 
-            // 1. INJEKSI STOK GUDANG (TOTAL PCS)
-            updates[`Workspaces/${companyCode}/Data/Products/${c.id}/stokGudang`] = increment(totalPcsBaru);
-            
-            // 2. UPDATE HPP PER PCS (Agar sinkron ke POS)
-            updates[`Workspaces/${companyCode}/Data/Products/${c.id}/lastHpp`] = hppPerPcs;
-            
-            // 3. UPDATE HARGA JUAL GROSIR (JIKA DIISI)
-            if (c.hargaJualGrosirInput) {
-               updates[`Workspaces/${companyCode}/Data/Products/${c.id}/hargaJualGrosir`] = Number(c.hargaJualGrosirInput);
-            }
+              updates[`Workspaces/${companyCode}/Data/Products/${c.id}/stokGudang`] = increment(totalPcsBaru);
+              updates[`Workspaces/${companyCode}/Data/Products/${c.id}/lastHpp`] = hppPerPcs;
+              
+              if (c.hargaJualGrosirInput) {
+                 updates[`Workspaces/${companyCode}/Data/Products/${c.id}/hargaJualGrosir`] = Number(c.hargaJualGrosirInput);
+              }
 
-            // 4. CATAT LEDGER STOK
-            const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
-            updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = { 
-               transaksiId: generatedId, barangId: c.id, sku: c.sku, nama: c.nama, 
-               tipe: 'INBOUND_PENGADAAN', qty: totalPcsBaru, tanggal: tgl 
-            };
-         }
-         return { ...c, hppSatuanPcs: hppPerPcs, totalTagihanBaris: hargaDusNet * q };
-      });
+              const ledgerKey = push(ref(database, `Workspaces/${companyCode}/Data/Stock_Ledger`)).key;
+              updates[`Workspaces/${companyCode}/Data/Stock_Ledger/${ledgerKey}`] = { 
+                 transaksiId: generatedId, barangId: c.id, sku: c.sku, nama: c.nama, 
+                 tipe: 'INBOUND_PENGADAAN', qty: totalPcsBaru, tanggal: tgl 
+              };
+           }
+           return { ...c, hppSatuanPcs: hppPerPcs, totalTagihanBaris: hargaDusNet * q };
+        });
 
-      // 5. FINANCE & HISTORY
-      const payloadData = {
-         notaId: generatedId, supplier: supplierName.toUpperCase(), faktur: invoiceNumber.toUpperCase(),
-         tipe: transactionMode, items: processedCart, totals, 
-         payment: { method: paymentMethod, paid: Number(amountPaid)||0, dueDate: dueDate||'-' },
-         waktu: tgl, status: transactionMode === 'INBOUND' ? 'COMPLETED' : 'DRAFT_PO'
-      };
+        const payloadData = {
+           notaId: generatedId, supplier: supplierName.toUpperCase(), faktur: invoiceNumber.toUpperCase(),
+           tipe: transactionMode, items: processedCart, totals, 
+           payment: { method: paymentMethod, paid: Number(amountPaid)||0, dueDate: dueDate||'-' },
+           waktu: tgl, status: transactionMode === 'INBOUND' ? 'COMPLETED' : 'DRAFT_PO'
+        };
 
-      if (transactionMode === 'INBOUND') {
-         const finKey = push(ref(database, `Workspaces/${companyCode}/Data/Finance_Ledger`)).key;
-         updates[`Workspaces/${companyCode}/Data/Finance_Ledger/${finKey}`] = { 
-            transaksiId: generatedId, kategori: 'PENGELUARAN_PENGADAAN', 
-            nominal: totals.grandTotal, pihakTerkait: supplierName.toUpperCase(), 
-            keterangan: `Beli Stok: ${invoiceNumber}`, tanggal: tgl 
-         };
-      }
+        if (transactionMode === 'INBOUND') {
+           const finKey = push(ref(database, `Workspaces/${companyCode}/Data/Finance_Ledger`)).key;
+           updates[`Workspaces/${companyCode}/Data/Finance_Ledger/${finKey}`] = { 
+              transaksiId: generatedId, kategori: 'PENGELUARAN_PENGADAAN', 
+              nominal: totals.grandTotal, pihakTerkait: supplierName.toUpperCase(), 
+              keterangan: `Beli Stok: ${invoiceNumber}`, tanggal: tgl 
+           };
+        }
 
-      updates[`Workspaces/${companyCode}/Data/History_Pengadaan/${generatedId}`] = payloadData;
-      
-      await update(ref(database), updates);
-      toast.success("SUPPLY BERHASIL MASUK VAULT!", { id: loadId });
+        updates[`Workspaces/${companyCode}/Data/History_Pengadaan/${generatedId}`] = payloadData;
+        
+        await update(ref(database), updates);
 
-      if (action === 'print') {
-         setPreviewData({ ...payloadData, waktu: new Date().toISOString() });
-         setShowReceipt(true); 
-      }
+        if (action === 'print') {
+           setPreviewData({ ...payloadData, waktu: new Date().toISOString() });
+           setShowPreview(true); 
+        }
 
-      setCart([]); setSupplierName(''); setInvoiceNumber(''); setAmountPaid('');
-      setActiveTab('PICKER');
-    } catch (e) { toast.error(e.message, { id: loadId }); } 
-    finally { setIsProcessing(false); }
+        setCart([]); setSupplierName(''); setInvoiceNumber(''); setAmountPaid('');
+        setActiveTab('PICKER');
+      },
+    });
   };
 
   const openFaktur = (data) => { setPreviewData(data); setShowPreview(true); };

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { usePengadaan } from '../hooks/usePengadaan';
 import AssetPicker from '../components/AssetPicker';
 import ProcurementCart from '../components/ProcurementCart';
+import { formatNumber } from '../utils/format';
 
 const Pengadaan = () => {
   const logic = usePengadaan();
@@ -42,7 +43,7 @@ const Pengadaan = () => {
                   <div className="flex items-end sm:items-center gap-4">
                      <div className="text-right hidden sm:block">
                         <p className="text-[8px] text-zinc-500 uppercase mb-1">Total Tagihan</p>
-                        <p className="text-sm font-black text-amber-500">Rp {(data.totals?.grandTotal || 0).toLocaleString('id-ID')}</p>
+                        <p className="text-sm font-black text-amber-500">Rp {formatNumber(data.totals?.grandTotal)}</p>
                      </div>
                      <button onClick={() => logic.openFaktur(data)} className="px-5 py-2.5 bg-zinc-900 hover:bg-amber-500 text-zinc-400 hover:text-black rounded-lg text-[9px] font-black tracking-widest uppercase transition-all shadow-md w-full sm:w-auto border border-zinc-800">BUKA FAKTUR</button>
                   </div>
@@ -102,8 +103,8 @@ const Pengadaan = () => {
                                 <td className="p-3 font-mono text-[9px] text-zinc-500">{i.sku}</td>
                                 <td className="p-3"><p className="font-bold uppercase text-[10px] mb-0.5">{i.nama}</p></td>
                                 <td className="p-3 text-center font-bold">{q} {i.satuanBesar}</td>
-                                <td className="p-3 text-right text-zinc-600">{hpp.toLocaleString('id-ID')}</td>
-                                <td className="p-3 text-right font-black">Rp {sub.toLocaleString('id-ID')}</td>
+                                <td className="p-3 text-right text-zinc-600">{formatNumber(hpp)}</td>
+                                <td className="p-3 text-right font-black">Rp {formatNumber(sub)}</td>
                              </tr>
                             );
                           })}
@@ -112,10 +113,10 @@ const Pengadaan = () => {
 
                     <div className="flex justify-end pr-3">
                        <div className="w-[300px] space-y-1.5">
-                          <div className="flex justify-between text-zinc-500"><span className="text-[8px] uppercase font-bold">Total Gross (Pre-Tax):</span><span>Rp {logic.previewData.totals?.totalGross?.toLocaleString('id-ID')}</span></div>
-                          <div className="flex justify-between text-zinc-500"><span className="text-[8px] uppercase font-bold">Global Discount:</span><span>- Rp {logic.previewData.totals?.discGlobalNominal?.toLocaleString('id-ID')}</span></div>
-                          <div className="flex justify-between text-zinc-500"><span className="text-[8px] uppercase font-bold italic">VAT / PPN:</span><span>+ Rp {logic.previewData.totals?.ppnNominal?.toLocaleString('id-ID')}</span></div>
-                          <div className="flex justify-between py-3 border-t-2 border-black mt-2"><span className="text-[10px] font-black uppercase">Grand Total:</span><span className="text-lg font-black text-black">Rp {logic.previewData.totals?.grandTotal?.toLocaleString('id-ID')}</span></div>
+                          <div className="flex justify-between text-zinc-500"><span className="text-[8px] uppercase font-bold">Total Gross (Pre-Tax):</span><span>Rp {formatNumber(logic.previewData.totals?.totalGross)}</span></div>
+                          <div className="flex justify-between text-zinc-500"><span className="text-[8px] uppercase font-bold">Global Discount:</span><span>- Rp {formatNumber(logic.previewData.totals?.discGlobalNominal)}</span></div>
+                          <div className="flex justify-between text-zinc-500"><span className="text-[8px] uppercase font-bold italic">VAT / PPN:</span><span>+ Rp {formatNumber(logic.previewData.totals?.ppnNominal)}</span></div>
+                          <div className="flex justify-between py-3 border-t-2 border-black mt-2"><span className="text-[10px] font-black uppercase">Grand Total:</span><span className="text-lg font-black text-black">Rp {formatNumber(logic.previewData.totals?.grandTotal)}</span></div>
                        </div>
                     </div>
                  </div>
@@ -182,7 +183,7 @@ const Pengadaan = () => {
                  </div>
                  <div className="text-left">
                     <p className="text-[8px] font-black uppercase tracking-widest opacity-80">{logic.transactionMode==='INBOUND'?'Revisi Pengadaan':'Draft PO Baru'}</p>
-                    <p className="text-sm font-black italic tracking-tighter">Rp {totals.grandTotal.toLocaleString('id-ID')}</p>
+                    <p className="text-sm font-black italic tracking-tighter">Rp {formatNumber(totals.grandTotal)}</p>
                  </div>
               </div>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 12h14M12 5l7 7-7 7"/></svg>

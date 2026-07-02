@@ -2,51 +2,41 @@ import { useState, useEffect } from 'react';
 import { database } from '../firebaseConfig';
 import { ref, onValue, update, serverTimestamp } from 'firebase/database';
 import { toast } from 'react-hot-toast';
+import { useFirebaseList, useCompanyCode, workspacePath, snapshotToArray } from '../utils/firebase';
+import { withToastAsync } from '../utils/toast';
 
 export const useKasirLapangan = (userData) => {
-  const [salesMode, setSalesMode] = useState('KANVAS'); // 'KANVAS' (Bawa Barang) atau 'TO' (Pesanan)
+  const [salesMode, setSalesMode] = useState('KANVAS');
   const [cart, setCart] = useState([]);
-  const [tasSales, setTasSales] = useState([]); // Stok fisik di tas/mobil
-  const [masterBarang, setMasterBarang] = useState([]); // Stok di Gudang Pusat
+  const [tasSales, setTasSales] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState({ id: 'UMUM', nama: 'PELANGGAN UMUM' });
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const companyCode = localStorage.getItem('company_code');
+  const companyCode = useCompanyCode();
+  const { data: masterBarang } = useFirebaseList(workspacePath('Products'));
 
   useEffect(() => {
     if (!userData || !companyCode) return;
 
-    // 🚀 1. Tarik Data Stok Gudang Pusat (Untuk Mode TO)
-    const unsubMaster = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
-      if (s.exists()) setMasterBarang(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
-      else setMasterBarang([]);
-    });
-
-    // 🚀 2. Tarik Data Tas Sales (Stok khusus di Mobil user ini)
     const unsubTas = onValue(ref(database, `Workspaces/${companyCode}/Data/Tas_Sales/${userData.uid}`), (s) => {
-      if (s.exists()) setTasSales(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
-      else setTasSales([]);
+      setTasSales(snapshotToArray(s));
     });
 
-    // 🚀 3. Tarik Data Pelanggan CRM
     const unsubPelanggan = onValue(ref(database, `Workspaces/${companyCode}/Data/Customers`), (s) => {
        const defUmum = { id: 'UMUM', nama: 'PELANGGAN UMUM' };
        if (s.exists()) {
-           const custList = Object.keys(s.val())
-              .map(k => ({ id: k, ...s.val()[k] }))
-              .filter(c => c.id !== 'UMUM');
+           const custList = snapshotToArray(s).filter(c => c.id !== 'UMUM');
            setCustomers([defUmum, ...custList]);
        } else {
            setCustomers([defUmum]);
        }
     });
 
-    return () => { unsubMaster(); unsubTas(); unsubPelanggan(); };
+    return () => { unsubTas(); unsubPelanggan(); };
   }, [userData, companyCode]);
 
-  // Sumber data layar berubah secara instan tergantung Mode
   const activeProducts = salesMode === 'KANVAS' ? tasSales : masterBarang;
 
   const addToCart = (item) => {
@@ -80,61 +70,57 @@ export const useKasirLapangan = (userData) => {
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
-    setIsProcessing(true);
-    const loadId = toast.loading("Memproses Transaksi Lapangan...");
 
-    try {
-      const totals = calculateTotals();
-      const updates = {};
-      const time = serverTimestamp();
+    await withToastAsync({
+      setProcessing: setIsProcessing,
+      loadingMsg: "Memproses Transaksi Lapangan...",
+      successMsg: salesMode === 'KANVAS' ? 'Penjualan Kanvas Berhasil!' : 'Order TO terkirim ke Pusat!',
+      successIcon: '✅',
+      fn: async () => {
+        const totals = calculateTotals();
+        const updates = {};
+        const time = serverTimestamp();
 
-      if (salesMode === 'KANVAS') {
-        // 🚀 LOGIKA KANVAS: Langsung potong stok tas & catat uang dipegang Sales
-        const trxId = `TRX-KV-${Date.now()}`;
-        updates[`Workspaces/${companyCode}/Data/Transactions/${trxId}`] = {
-           type: 'SALES_KANVAS', 
-           salesId: userData.uid, 
-           salesName: userData.nama || 'Sales',
-           customerId: selectedCustomer.id,
-           customerName: selectedCustomer.nama,
-           items: cart, 
-           total: totals.grandTotal, 
-           timestamp: time, 
-           status: 'PAID',
-           metodeBayar: 'CASH_TO_SALES' // Status: Uang tunai masih di tangan Sales, nunggu disetor
-        };
-        
-        // Kurangi stok di tas mobil
-        cart.forEach(item => {
-           const sisaTas = (Number(item.qtyTas) || 0) - item.qty;
-           updates[`Workspaces/${companyCode}/Data/Tas_Sales/${userData.uid}/${item.id}/qtyTas`] = sisaTas;
-        });
+        if (salesMode === 'KANVAS') {
+          const trxId = `TRX-KV-${Date.now()}`;
+          updates[`Workspaces/${companyCode}/Data/Transactions/${trxId}`] = {
+             type: 'SALES_KANVAS', 
+             salesId: userData.uid, 
+             salesName: userData.nama || 'Sales',
+             customerId: selectedCustomer.id,
+             customerName: selectedCustomer.nama,
+             items: cart, 
+             total: totals.grandTotal, 
+             timestamp: time, 
+             status: 'PAID',
+             metodeBayar: 'CASH_TO_SALES'
+          };
+          
+          cart.forEach(item => {
+             const sisaTas = (Number(item.qtyTas) || 0) - item.qty;
+             updates[`Workspaces/${companyCode}/Data/Tas_Sales/${userData.uid}/${item.id}/qtyTas`] = sisaTas;
+          });
 
-      } else {
-        // 🚀 LOGIKA TO (Taking Order): Buat Draft Pesanan ke Pusat (Stok blm dipotong)
-        const soId = `SO-${Date.now()}`;
-        updates[`Workspaces/${companyCode}/Data/Sales_Orders/${soId}`] = {
-           salesId: userData.uid, 
-           salesName: userData.nama || 'Sales',
-           customerId: selectedCustomer.id,
-           customerName: selectedCustomer.nama,
-           items: cart, 
-           total: totals.grandTotal, 
-           timestamp: time, 
-           status: 'DRAFT_TO',
-           keterangan: "Menunggu Loading Gudang Pagi Ini"
-        };
-      }
+        } else {
+          const soId = `SO-${Date.now()}`;
+          updates[`Workspaces/${companyCode}/Data/Sales_Orders/${soId}`] = {
+             salesId: userData.uid, 
+             salesName: userData.nama || 'Sales',
+             customerId: selectedCustomer.id,
+             customerName: selectedCustomer.nama,
+             items: cart, 
+             total: totals.grandTotal, 
+             timestamp: time, 
+             status: 'DRAFT_TO',
+             keterangan: "Menunggu Loading Gudang Pagi Ini"
+          };
+        }
 
-      await update(ref(database), updates);
-      toast.success(salesMode === 'KANVAS' ? 'Penjualan Kanvas Berhasil!' : 'Order TO terkirim ke Pusat!', { id: loadId, icon: '✅' });
-      setCart([]);
-      setIsCartOpen(false);
-    } catch (e) { 
-      toast.error("Gagal memproses: " + e.message, { id: loadId }); 
-    } finally { 
-      setIsProcessing(false); 
-    }
+        await update(ref(database), updates);
+        setCart([]);
+        setIsCartOpen(false);
+      },
+    });
   };
 
   return {
