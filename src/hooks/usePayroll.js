@@ -6,14 +6,19 @@ export const usePayroll = () => {
   const [payrollHistory, setPayrollHistory] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
   useEffect(() => {
-    onValue(ref(database, 'Users'), (snap) => {
+    const unsubEmployees = onValue(ref(database, 'Users'), (snap) => {
       const data = snap.val() || {};
       setEmployees(Object.keys(data).map(k => ({ uid: k, ...data[k] })));
+    }, (error) => {
+      alert("Gagal memuat data karyawan: " + error.message);
     });
-    onValue(ref(database, 'Finance/Payroll'), (snap) => {
+    const unsubPayroll = onValue(ref(database, 'Finance/Payroll'), (snap) => {
       const data = snap.val() || {};
       setPayrollHistory(Object.keys(data).map(k => ({ id: k, ...data[k] })).reverse());
+    }, (error) => {
+      alert("Gagal memuat riwayat gaji: " + error.message);
     });
+    return () => { unsubEmployees(); unsubPayroll(); };
   }, []);
   const paySalary = async (employee, amount, bonus) => {
     setIsProcessing(true);

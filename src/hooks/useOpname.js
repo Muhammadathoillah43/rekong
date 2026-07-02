@@ -26,6 +26,8 @@ export const useOpname = () => {
       if (snapshot.exists()) {
         setBarangList(Object.keys(snapshot.val()).map(key => ({ id: key, ...snapshot.val()[key] })));
       } else setBarangList([]);
+    }, (error) => {
+      toast.error("Gagal memuat data produk: " + error.message);
     });
 
     // 🚀 JALUR V8: RIWAYAT AUDIT
@@ -33,6 +35,8 @@ export const useOpname = () => {
       if (snapshot.exists()) {
         setHistoryData(Object.values(snapshot.val()).sort((a, b) => (b.waktu || 0) - (a.waktu || 0)));
       } else setHistoryData([]);
+    }, (error) => {
+      toast.error("Gagal memuat riwayat opname: " + error.message);
     });
 
     return () => { unsubBarang(); unsubHistory(); };

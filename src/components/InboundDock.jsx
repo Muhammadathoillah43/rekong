@@ -112,6 +112,7 @@ const InboundDock = ({ barangList, onClose }) => {
       onClose();
     } catch (err) { 
       toast.error(err.message, { id: loadId }); 
+    } finally {
       setIsProcessing(false); 
     }
   };

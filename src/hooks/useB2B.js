@@ -29,11 +29,15 @@ export const useB2B = () => {
         const items = Object.keys(s.val()).map(key => ({ id: key, ...s.val()[key] })).filter(b => b.stokGudang > 0);
         setBarangList(items);
       } else { setBarangList([]); }
+    }, (error) => {
+      alert("Gagal memuat data barang: " + error.message);
     });
     const unsubHistory = onValue(ref(database, 'History_B2B'), (s) => {
       if (s.exists()) {
         setHistoryData(Object.values(s.val()).sort((a, b) => b.waktu - a.waktu));
       } else { setHistoryData([]); }
+    }, (error) => {
+      alert("Gagal memuat riwayat B2B: " + error.message);
     });
     return () => { unsubBarang(); unsubHistory(); };
   }, []);

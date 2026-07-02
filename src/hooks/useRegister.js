@@ -30,15 +30,24 @@ export const useRegister = () => {
   };
 
   const checkVerification = async () => {
-    setLoading(true);
-    await auth.currentUser.reload();
-    if (auth.currentUser.emailVerified) {
-      setStep('success');
-      toast.success("Identity Verified!");
-    } else {
-      toast.error("Email belum diverifikasi!");
+    if (!auth.currentUser) {
+      toast.error("Sesi login tidak ditemukan. Silakan login ulang.");
+      return;
     }
-    setLoading(false);
+    setLoading(true);
+    try {
+      await auth.currentUser.reload();
+      if (auth.currentUser.emailVerified) {
+        setStep('success');
+        toast.success("Identity Verified!");
+      } else {
+        toast.error("Email belum diverifikasi!");
+      }
+    } catch (error) {
+      toast.error("Gagal memverifikasi: " + error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return { step, loading, errorMsg, generatedCode, executeRegister, checkVerification };

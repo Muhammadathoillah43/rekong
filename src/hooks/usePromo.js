@@ -21,6 +21,8 @@ export const usePromo = () => {
     //  JALUR V8: DATABASE PRODUK (Untuk Target Promo)
     const unsubBarang = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
       if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
+    }, (error) => {
+      toast.error("Gagal memuat data produk: " + error.message);
     });
 
     //  JALUR V8: DATABASE PROMO
@@ -29,6 +31,9 @@ export const usePromo = () => {
         const data = Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] }));
         setPromos(data.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
       } else setPromos([]);
+      setLoading(false);
+    }, (error) => {
+      toast.error("Gagal memuat data promo: " + error.message);
       setLoading(false);
     });
 

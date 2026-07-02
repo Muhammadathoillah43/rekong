@@ -22,6 +22,9 @@ export const usePesananTO = () => {
         setOrders(pendingOrders.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)));
       } else setOrders([]);
       setLoading(false);
+    }, (error) => {
+      toast.error("Gagal memuat pesanan: " + error.message);
+      setLoading(false);
     });
     return () => unsub();
   }, [companyCode]);

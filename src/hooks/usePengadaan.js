@@ -34,10 +34,14 @@ export const usePengadaan = () => {
     const unsubBarang = onValue(ref(database, `Workspaces/${companyCode}/Data/Products`), (s) => {
       if (s.exists()) setBarangList(Object.keys(s.val()).map(k => ({ id: k, ...s.val()[k] })));
       else setBarangList([]);
+    }, (error) => {
+      toast.error("Gagal memuat data produk: " + error.message);
     });
     const unsubHistory = onValue(ref(database, `Workspaces/${companyCode}/Data/History_Pengadaan`), (s) => {
       if (s.exists()) setHistoryData(Object.values(s.val()).sort((a, b) => b.waktu - a.waktu));
       else setHistoryData([]);
+    }, (error) => {
+      toast.error("Gagal memuat riwayat pengadaan: " + error.message);
     });
     return () => { unsubBarang(); unsubHistory(); };
   }, [companyCode]);
@@ -152,7 +156,7 @@ export const usePengadaan = () => {
 
       if (action === 'print') {
          setPreviewData({ ...payloadData, waktu: new Date().toISOString() });
-         setShowReceipt(true); 
+         setShowPreview(true); 
       }
 
       setCart([]); setSupplierName(''); setInvoiceNumber(''); setAmountPaid('');

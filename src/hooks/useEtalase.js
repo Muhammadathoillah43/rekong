@@ -34,6 +34,9 @@ export const useEtalase = () => {
         setItems([]);
       }
       setLoading(false);
+    }, (error) => {
+      toast.error("Gagal memuat data etalase: " + error.message);
+      setLoading(false);
     });
     
     return () => unsub();

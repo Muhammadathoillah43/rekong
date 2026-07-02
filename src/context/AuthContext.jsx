@@ -11,10 +11,12 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setLoading(true);
+      setAuthError(null);
       try {
         if (currentUser) {
           
@@ -51,6 +53,9 @@ export const AuthProvider = ({ children }) => {
         }
       } catch (error) {
         console.error("AuthContext Sync Error:", error);
+        setAuthError(error.message);
+        setUser(null);
+        setUserData(null);
       } finally {
         setLoading(false);
       }
@@ -60,7 +65,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading }}>
+    <AuthContext.Provider value={{ user, userData, loading, authError }}>
       {children}
     </AuthContext.Provider>
   );

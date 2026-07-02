@@ -94,13 +94,17 @@ const MainApp = () => {
     const fetchWorkspaceInfo = async () => {
       if (currentWorkspace) {
         setTenantId(currentWorkspace);
-        const details = await getWorkspaceDetails(currentWorkspace);
-        if (details) {
-          if (details.tipe_bisnis) setBizType(details.tipe_bisnis);
-          if (details.name) {
-            setCompanyName(details.name); 
-            localStorage.setItem('company_name', details.name);
+        try {
+          const details = await getWorkspaceDetails(currentWorkspace);
+          if (details) {
+            if (details.tipe_bisnis) setBizType(details.tipe_bisnis);
+            if (details.name) {
+              setCompanyName(details.name); 
+              localStorage.setItem('company_name', details.name);
+            }
           }
+        } catch (error) {
+          toast.error("Gagal memuat info workspace: " + error.message);
         }
       }
     };
@@ -120,8 +124,8 @@ const MainApp = () => {
       setShowSwitcher(false);
       setActiveMenu('dashboard'); 
       toast.success(`Terminal ${code} Aktif!`, { id: loadId, icon: '' });
-    } catch (error) {
-      toast.error("Gagal pindah terminal.", { id: loadId });
+    } catch (e) {
+      toast.error("Gagal pindah terminal: " + e.message, { id: loadId });
     }
   };
 
