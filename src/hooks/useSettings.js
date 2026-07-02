@@ -39,7 +39,7 @@ export const useSettings = () => {
     try {
       await update(ref(database, getTenantPath('Company_Settings')), newData);
       alert("✅ OTORISASI BERHASIL! Konsep Invoice Anda telah diperbarui.");
-    } catch (e) { alert(error.message); }
+    } catch (e) { alert(e.message); }
   };
 
   return { settings, setSettings, saveSettings, loading };

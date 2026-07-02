@@ -8,7 +8,7 @@ import DeniedUI from '../components/DeniedUI';
 import { Trash, PencilSimple, Plus, Package, ClipboardText, DownloadSimple } from 'phosphor-react';
 
 const Gudang = ({ userRole }) => {
-  const logic = useGudang();
+  const logic = useGudang(userRole);
   const perms = usePermission(userRole, 'gudang'); // 🛡️ AMBIL IZIN GUDANG
   const [editingId, setEditingId] = useState(null);
   const [newName, setNewName] = useState('');
@@ -161,8 +161,8 @@ const Gudang = ({ userRole }) => {
 
       {/* MODALS SULTAN */}
       {logic.isModalOpen && <SkuRegistry metadata={logic.metadata} onClose={() => logic.setIsModalOpen(false)} />}
-      {logic.isInboundOpen && <InboundDock barangList={logic.items} onClose={() => logic.setIsInboundOpen(false)} />}
-      {logic.isDraftOpen && <DraftPenerimaan barangList={logic.items} onClose={() => logic.setIsDraftOpen(false)} />}
+      {logic.isInboundOpen && <InboundDock barangList={logic.items} onClose={() => logic.setIsInboundOpen(false)} userRole={userRole} />}
+      {logic.isDraftOpen && <DraftPenerimaan barangList={logic.items} onClose={() => logic.setIsDraftOpen(false)} userRole={userRole} />}
     </div>
   );
 };

@@ -20,7 +20,7 @@ export const AuthProvider = ({ children }) => {
           
           // 🛑 GEMBOK ANTI-BYPASS VERIFIKASI EMAIL
           if (!currentUser.emailVerified) {
-            console.warn("Akses ditahan: Email belum diverifikasi.");
+            // email not verified — block access
             setUser(null);
             setUserData(null);
             return; 
@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }) => {
           setUserData(null);
         }
       } catch (error) {
-        console.error("AuthContext Sync Error:", error);
+        // auth sync error suppressed in production
       } finally {
         setLoading(false);
       }

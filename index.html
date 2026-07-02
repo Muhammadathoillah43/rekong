@@ -15,21 +15,21 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
   </head>
 
   <body class="bg-zinc-950 text-zinc-300">
     <div id="root"></div>
 
     <script type="module" src="/src/main.jsx"></script>
-    <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-<script>
-  // 🚀 LOGIKA: Hanya jalankan eruda jika dibuka di localhost (Termux)
-  // Jika dibuka lewat link Vercel, eruda TIDAK AKAN muncul.
-  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-    eruda.init();
-  }
-</script>
+    <script>
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/eruda@3.4.1';
+        s.onload = function () { eruda.init(); };
+        document.body.appendChild(s);
+      }
+    </script>
 
 
     <script>

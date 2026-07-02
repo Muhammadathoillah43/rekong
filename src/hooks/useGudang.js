@@ -3,7 +3,7 @@ import { database } from '../firebaseConfig';
 import { ref, update, remove, onValue } from 'firebase/database';
 import { toast } from 'react-hot-toast'; // 👈 Toast Sultan
 
-export const useGudang = () => {
+export const useGudang = (authenticatedRole) => {
   const [items, setItems] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -14,9 +14,8 @@ export const useGudang = () => {
   const [loading, setLoading] = useState(true);
   const [metadata, setMetadata] = useState({});
 
-  // 🔐 Identitas Cabang & Pengecekan Hak Akses
   const companyCode = localStorage.getItem('company_code');
-  const userRole = localStorage.getItem('userRole') || 'OWNER';
+  const userRole = authenticatedRole || 'KASIR';
   
   const canUseInbound = userRole === 'OWNER' || userRole === 'ADMIN_GUDANG';
   const canUseDraft = userRole === 'OWNER' || userRole === 'ADMIN_GUDANG';
